@@ -1,0 +1,28 @@
+# Lingkungan lokal dan konfigurasi rahasia
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Cache Python dan hasil pengujian
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Data runtime dan model yang diunduh otomatis
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.pt
+*.log
+
+# Berkas sistem dan editor
+.DS_Store
+.vscode/
+.idea/
