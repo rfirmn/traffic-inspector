@@ -1,140 +1,86 @@
 # Traffic Inspector
 
-Prototipe lokal untuk mendeteksi, melacak, dan menghitung kendaraan dari video atau satu stream CCTV. Aplikasi menampilkan bounding box, ID sementara, jenis kendaraan, estimasi kecepatan, serta dashboard dengan penyimpanan SQLite.
+Traffic Inspector menjalankan pemantauan satu kamera, penyimpanan SQLite, dan antarmuka web pada perangkat yang sama. Beranda menampilkan ringkasan, Dashboard menelusuri volume lalu lintas, Monitor menampilkan video, dan Riwayat menyediakan data per kendaraan, sesi, serta ekspor CSV. Akun lokal disiapkan saat pemasangan.
 
-**Status kecepatan:** konfigurasi bawaan menggunakan ukuran jalan yang diasumsikan, bukan hasil pengukuran lapangan. Angka bertanda `Est.` adalah estimasi prototipe; akurasinya belum diketahui dan tidak boleh digunakan untuk penindakan.
+## Menjalankan di komputer pengembangan
 
-## Persyaratan
-
-- Python 3.12 dan `pip`.
-- Koneksi internet untuk memasang dependensi dan mengunduh bobot YOLO26n saat pertama kali dijalankan.
-- FFmpeg diperlukan untuk perintah inspeksi video pada panduan ini. Aplikasi menggunakan PyAV untuk membaca video.
-
-## Menjalankan aplikasi
-
-Dari direktori proyek:
+Gunakan Python 3.12 atau lebih baru. Dari direktori proyek, buat lingkungan Python, pasang dependensi, dan siapkan akun operator.
 
 ```sh
-python3.12 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app:app --host 127.0.0.1 --port 8000
+python -m pip install -r requirements.txt
+python -m traffic_inspector.auth --username operator
+TRAFFIC_LOCAL_WORKER=1 uvicorn app:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Buka [http://127.0.0.1:8000](http://127.0.0.1:8000). Hentikan server dengan `Ctrl+C`.
+Buka [Traffic Inspector lokal](http://127.0.0.1:8000), masuk dengan kata sandi yang baru dibuat, lalu pilih **Sumber → Aktifkan** pada kartu **Video contoh**. Monitor akan menampilkan video dan hitungan sesi. Model YOLO26n mungkin diunduh saat pertama kali sumber dinyalakan. Jika bobot sudah tersedia, atur `TRAFFIC_MODEL` ke lokasi berkas atau direktori model ekspor yang sesuai.
 
-Sumber bawaan adalah `data/traffic-highway.mp4`, video lokal 1280 × 720 berdurasi sekitar satu menit. [Video contoh berasal dari repositori rust-road-traffic](https://github.com/LdDl/rust-road-traffic/blob/master/data/4K_Video_of_Highway_Traffic.mp4); nama berkas sumber menyebut 4K, tetapi salinan yang digunakan beresolusi 720p. Periksa hak penggunaan dan distribusinya sebelum memublikasikan salinan video.
+Akun disimpan sebagai hash di `.runtime/auth.json`. Untuk mengganti kata sandi, hentikan web, jalankan kembali perintah akun dengan `--replace`, lalu hidupkan web kembali. Web memakai satu proses dan menyimpan sesi login sementara dalam memori.
 
-Untuk memakai sumber lain:
+## Memilih sumber
+
+Atur sumber yang tersedia saat memulai worker. Pengaturan di web memilih sumber yang sudah disiapkan dan menyimpan poligon, garis hitung, serta arah penghitungan kamera secara lokal. URL dan kredensial kamera dikelola di perangkat.
+
+| Sumber | Pengaturan worker |
+| --- | --- |
+| Webcam USB pada Raspberry Pi | `TRAFFIC_SOURCE=/dev/video0` |
+| Webcam di macOS untuk pengembangan | `TRAFFIC_SOURCE=webcam:0`, dengan izin akses kamera untuk terminal |
+| IP camera | `TRAFFIC_SOURCE` berisi URL RTSP atau HTTP(S) dari kamera |
+| Video demo bawaan | Tersedia di halaman Sumber. Pilih **Putar ulang** sesudah sesi selesai. |
+| Video demo sendiri | `TRAFFIC_DEMO_VIDEO` menunjuk ke berkas video yang terbaca oleh worker. Sesuaikan geometri tingkat atas `config.json` dengan sudut video tersebut. |
+
+Konfigurasi lain tersedia di [contoh environment](deploy/traffic-inspector.env.example). Gunakan **Sumber** untuk menggeser batas area dan garis hitung di pratinjau kamera aktif. Setiap perubahan geometri memulai sesi baru jika kamera sedang aktif. Pengaturan lanjutan detektor dan pengukuran dijelaskan di [panduan kalibrasi](docs/kalibrasi.md).
+
+Video contoh 720p berasal dari [repositori rust-road-traffic](https://github.com/LdDl/rust-road-traffic/blob/master/data/4K_Video_of_Highway_Traffic.mp4). Verifikasi hak distribusinya sebelum memublikasikan video. Penghitungan demo dan putar ulang tersimpan sebagai sesi demo. Dashboard operasional menampilkan sesi kamera, sedangkan Riwayat dapat menampilkan sesi demo dan data lama.
+
+## Pemasangan Raspberry Pi 5
+
+Jalankan web dan worker sebagai dua layanan `systemd` pada Raspberry Pi OS Lite 64-bit. Worker membaca kamera, menjalankan deteksi dan pelacakan, serta menerbitkan preview. Web membaca status dan SQLite. Restart web mengakhiri sesi login saat itu, sementara pemantauan bisa terus berjalan.
+
+Unit contoh memakai `/opt/traffic-inspector` sebagai direktori aplikasi dan `/var/lib/traffic-inspector` sebagai direktori data. Jalankan dari direktori proyek pada Pi.
 
 ```sh
-TRAFFIC_SOURCE='/path/ke/video.mp4' uvicorn app:app --host 127.0.0.1 --port 8000
+sudo apt install python3-venv libgl1 libglib2.0-0t64 sqlite3
+sudo useradd --system --user-group --home-dir /var/lib/traffic-inspector --shell /usr/sbin/nologin traffic-inspector
+sudo install -d /opt/traffic-inspector /etc/traffic-inspector
+sudo install -d -o traffic-inspector -g traffic-inspector -m 0750 /var/lib/traffic-inspector
+sudo cp -r app.py requirements.txt config.json traffic_inspector data /opt/traffic-inspector/
+sudo python3 -m venv /opt/traffic-inspector/.venv
+sudo /opt/traffic-inspector/.venv/bin/python -m pip install -r /opt/traffic-inspector/requirements.txt
+sudo install -m 0600 deploy/traffic-inspector.env.example /etc/traffic-inspector/traffic-inspector.env
+sudo install -m 0644 deploy/*.service /etc/systemd/system/
+sudo -u traffic-inspector env PYTHONPATH=/opt/traffic-inspector /opt/traffic-inspector/.venv/bin/python \
+  -m traffic_inspector.auth --file /var/lib/traffic-inspector/auth.json --username operator
 ```
 
-`TRAFFIC_SOURCE` juga dapat berisi URL stream yang dapat diakses. Sesuaikan ROI, garis, arah, dan kalibrasi untuk setiap sumber baru. Kalibrasi bawaan terikat ke video contoh dan tidak otomatis digunakan untuk sumber lain.
-
-Video lokal diproses sekali. Setelah selesai, tekan **Putar ulang video** untuk membuat sesi baru. Data sesi dan event disimpan di `traffic.db`; aplikasi tidak merekam video. ID kendaraan hanya berlaku dalam sesi pelacakan tersebut. Dashboard menggunakan zona waktu `Asia/Jakarta`: total mencakup seluruh event dalam periode yang dipilih, sedangkan rata-rata estimasi memakai sesi terakhir yang memiliki event dalam periode tersebut. Memutar ulang video menambahkan event baru tanpa menghapus event lama.
-
-## Cara kerja
-
-1. YOLO26n mendeteksi mobil, motor, bus, dan truk; ByteTrack menghubungkan deteksi antarframe dengan ID sementara.
-2. Titik tengah sisi bawah bounding box digunakan sebagai perkiraan posisi kendaraan di jalan. Kendaraan diproses untuk pendataan jika titik tersebut berada dalam ROI.
-3. Pada video contoh, garis biru **START / COUNT** memulai pengukuran dan mencatat kendaraan. Garis peach **FINISH** mengakhiri pengukuran. Kendaraan dihitung satu kali per ID per sesi.
-4. Sistem mengubah posisi START dan FINISH menjadi koordinat jalan menggunakan homografi, kemudian membagi jarak kedua titik dengan selang waktu video:
-
-   ```text
-   kecepatan (km/jam) = jarak (meter) ÷ waktu tempuh (detik) × 3,6
-   ```
-
-5. Perpindahan longitudinal minimal **8 meter** wajib terpenuhi. Jika START atau FINISH tidak terdeteksi, timestamp tidak valid, ID terputus, atau jarak tidak cukup, hasil kecepatan tidak ditampilkan.
-
-Timestamp berasal dari video; kecepatan pemrosesan komputer bukan pengganti waktu video. Jika hasil kecepatan tersedia setelah event COUNT, event tersebut diperbarui setelah FINISH.
-
-## Mengatur sumber dan garis
-
-Ubah `config.json`, lalu mulai ulang server. Variabel `TRAFFIC_CONFIG` dapat menunjuk ke berkas konfigurasi lain.
-
-- `roi`: poligon area pendataan.
-- `start_line`, `counting_line`, `finish_line`: masing-masing dua titik garis.
-- `direction`: arah lintasan yang dihitung. Untuk garis yang ditulis dari kiri ke kanan, `1` berarti titik kendaraan bergerak dari atas ke bawah; `-1` membalik arah.
-- `confidence`, `image_size`: pengaturan deteksi YOLO.
-- `frame_step`: hanya untuk video lokal. Nilai bawaan `2` memproses satu dari dua frame agar lebih ringan; `1` memproses setiap frame dan dapat memperlambat video. Timestamp asli tetap digunakan. Melewatkan frame dapat membuat track terputus.
-
-Semua koordinat garis dan ROI dinormalisasi: `[0, 0]` di kiri atas dan `[1, 1]` di kanan bawah. Untuk video 1280 × 720, ubah titik piksel `(x, y)` menjadi `[x / 1280, y / 720]`. Contohnya `(640, 360)` menjadi `[0.5, 0.5]`.
-
-Untuk menyimpan satu frame acuan:
+Ubah `TRAFFIC_SOURCE` di `/etc/traffic-inspector/traffic-inspector.env` agar menunjuk ke kamera pada Pi. Default web mendengarkan `127.0.0.1:8000`. Untuk penggunaan rutin dari laptop atau ponsel, letakkan reverse proxy HTTPS di jaringan lokal dan setel `TRAFFIC_SECURE_COOKIES=1`. Untuk uji singkat di LAN terisolasi, `UVICORN_HOST` bisa diisi alamat IP LAN Pi dan cookie Secure dibiarkan nonaktif agar akses HTTP bekerja. Batasi akses perangkat ke jaringan yang dikehendaki.
 
 ```sh
-ffmpeg -ss 5 -i data/traffic-highway.mp4 -frames:v 1 /tmp/traffic-frame.png
+sudo systemctl daemon-reload
+sudo systemctl enable --now traffic-inspector-worker.service traffic-inspector-web.service
+sudo systemctl status traffic-inspector-worker.service traffic-inspector-web.service
 ```
 
-Buka gambar dengan editor yang menampilkan posisi piksel kursor, pilih titik di jalan, lalu masukkan hasil normalisasinya ke `config.json`. Pada video contoh START dan COUNT memiliki koordinat yang sama; garis-garis tersebut dapat dipisahkan untuk sumber lain. Periksa arah dan posisi garis pada video setelah server dimulai ulang.
+Jalankan `journalctl -u traffic-inspector-worker.service -u traffic-inspector-web.service` untuk melihat log. Setelah mengubah sumber dari environment, mulai ulang worker. Mulai ulang web juga jika daftar sumber atau pengaturan akses berubah. Mode `TRAFFIC_LOCAL_WORKER=1` khusus untuk perintah pengembangan satu proses di atas.
 
-## Kalibrasi kecepatan
+### Database dan cadangan
 
-### Asumsi video contoh
+Default pengembangan adalah `traffic.db` di direktori proyek. Web atau worker memigrasikan database lama saat menggunakannya. Migrasi mempertahankan sesi historis dan menandainya sebagai **Data lama**. Waktu disimpan dalam UTC dan periode pelaporan mengikuti WIB.
 
-Pada frame 1280 × 720, titik acuan di `config.json` diperkirakan berada di sekitar `(190, 390)`, `(337, 390)`, `(440, 285)`, dan `(348, 285)`. Sistem mengasumsikan jarak antar garis lajur **3,6576 m** dan satu siklus marka **12 m**: marka 3 m ditambah celah 9 m. Posisi pasangan marka dan ukuran aktualnya belum diverifikasi.
+Ambil cadangan SQLite konsisten saat aplikasi berjalan dengan perintah berikut, menggunakan nama tujuan baru setiap kali.
 
-Area pengukuran saat ini melampaui bidang acuan tersebut. Ekstrapolasi perspektif, terutama dekat horizon, sangat sensitif terhadap kesalahan titik; kecepatan dapat meleset besar. Hasil asumsi disimpan sebagai `estimated` dan ditampilkan dengan label `Est.`, terpisah dari hasil kalibrasi berukuran nyata.
+```sh
+sudo sqlite3 /var/lib/traffic-inspector/traffic.db \
+  '.backup /var/lib/traffic-inspector/traffic-backup.db'
+```
 
-### Kalibrasi ulang
+Simpan cadangan database, berkas akun, dan pengaturan sumber pada penyimpanan yang dibatasi aksesnya. Untuk uji pemulihan, arahkan instalasi terpisah ke salinan cadangan melalui `TRAFFIC_DB`, `TRAFFIC_RUNTIME_DIR`, dan `TRAFFIC_AUTH_FILE`, lalu periksa Riwayat sebelum menjadikan cadangan sebagai sumber data utama.
 
-Untuk memperoleh skala yang lebih dapat dipertanggungjawabkan:
-
-1. Gunakan frame asli dari kamera yang tetap posisi, arah, dan zoom-nya.
-2. Pilih empat titik yang terlihat di permukaan jalan, tersebar di sekitar area START–FINISH.
-3. Ukur atau dapatkan koordinat nyata keempat titik dalam meter. Pasangkan titik gambar dan titik jalan pada urutan yang sama, berkeliling membentuk bidang cembung.
-4. Isi `calibration` di `config.json`. Koordinat gambar dinormalisasi; koordinat jalan dalam meter, dengan sumbu Y sejajar arah jalan. Nilai berikut hanya contoh format dan **bukan** kalibrasi video bawaan:
-
-   ```json
-   {
-     "quality": "measured",
-     "source": "/path/ke/video.mp4",
-     "image_points": [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
-     "ground_points_m": [[0, 0], [10, 0], [10, 20], [0, 20]],
-     "min_longitudinal_m": 8
-   }
-   ```
-
-   Masukkan objek tersebut sebagai nilai kunci `calibration`. Untuk data terukur, jangan sertakan `area` di luar bidang titik yang diukur. Nilai `min_longitudinal_m` tidak boleh kurang dari 8.
-
-5. Pastikan titik potong kendaraan dengan START dan FINISH berada dalam bidang kalibrasi dan uji kembali. Mulai ulang server dan putar ulang video; event lama tidak dihitung ulang.
-
-`quality: measured` menunjukkan konfigurasi menggunakan ukuran yang dimasukkan pengguna. Pilihan ini sendiri tidak membuktikan bahwa ukuran atau hasil kecepatannya akurat.
-
-## Memvalidasi hasil
-
-Kalibrasi mengatur skala; validasi menguji hasilnya terhadap referensi. Untuk kendaraan yang sama, catat waktu atau frame, jenis/lajur, kecepatan aplikasi, dan kecepatan referensi dari alat yang sesuai. Usahakan referensi mengukur rata-rata pada ruas dan waktu START–FINISH yang sama; kecepatan radar pada satu titik dapat berbeda jika kendaraan berubah kecepatan.
-
-Sebagai uji awal, bandingkan sejumlah kendaraan berbeda dari beberapa lajur dan kondisi. Pisahkan data untuk menyetel kalibrasi dari data untuk mengevaluasi hasil. Laporkan rata-rata selisih absolut, kecenderungan terlalu tinggi atau rendah, rentang kesalahan, serta jumlah kendaraan yang berhasil diukur. Jumlah sampel harus disesuaikan dengan tujuan; tidak ada klaim akurasi tanpa pembandingan tersebut.
-
-Video highway bawaan belum memiliki pengukuran jalan atau kecepatan referensi yang terverifikasi. Dataset seperti [BrnoCompSpeed](https://github.com/JakubSochor/BrnoCompSpeed) dapat digunakan untuk menguji metode dengan data referensi, tetapi tidak otomatis memvalidasi video bawaan.
-
-## API
-
-| Metode | Endpoint | Fungsi |
-|---|---|---|
-| GET | `/` | Halaman aplikasi. |
-| GET | `/api/stream` | Video MJPEG dengan anotasi. |
-| GET | `/api/status` | Status sumber, model, timestamp, kalibrasi, dan database. |
-| GET | `/api/dashboard` | Ringkasan periode. |
-| GET | `/api/events` | Aktivitas kendaraan terbaru. |
-| POST | `/api/replay` | Memutar ulang video lokal setelah selesai. |
-
-`/api/dashboard` dan `/api/events` menerima `start_date` dan `end_date` berformat `YYYY-MM-DD`. `/api/events` juga menerima `limit` dari 1 sampai 100.
-
-## Pengujian
+## Pengujian dan penerimaan perangkat
 
 ```sh
 python -m pytest -q
 ```
 
-Pengujian menggunakan data sintetis untuk geometri, timestamp/kecepatan, penyimpanan, API, dan pemutaran ulang. Hasilnya tidak menggantikan validasi akurasi pada kendaraan nyata.
-
-## Keterbatasan
-
-- Kendaraan yang tertutup atau berganti ID dapat terlewat atau terhitung lebih dari sekali.
-- Video lokal dapat berjalan lambat jika inferensi lebih lambat daripada sumber. HLS dapat menambah latensi dan akses otomatis dapat ditolak penyedia.
-- Performa, akurasi, dan kestabilan pada Raspberry Pi/Hailo belum divalidasi.
-- Database lokal dan bobot model tidak dimasukkan ke Git; bobot model diunduh saat diperlukan.
+Uji pada Pi dengan kamera target mencakup hitung manual pembanding, FPS analisis, keterlambatan preview, waktu respons Dashboard, suhu, koneksi ulang, dan pemulihan setelah restart. Pemilihan model CPU atau AI HAT bergantung pada hasil uji konfigurasi aktual. Stabilisasi, kualitas video, dan kendaraan yang tertutup dapat memengaruhi hitungan. Kecepatan pada video contoh masih berupa estimasi dari konfigurasi prototipe.

@@ -6,6 +6,7 @@ import queue
 import threading
 import time
 from collections import Counter, deque
+from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULT_SOURCE = "data/traffic-highway.mp4"
@@ -67,11 +68,15 @@ def load_config():
         with open(path, encoding="utf-8") as file:
             config.update(json.load(file))
     config["source"] = os.environ.get("TRAFFIC_SOURCE", config["source"])
+    return validate_config(config)
+
+
+def validate_config(config):
     if type(config["frame_step"]) is not int or config["frame_step"] < 1:
         raise ValueError("frame_step harus bilangan bulat positif")
     for name, minimum in (("roi", 3), ("start_line", 2), ("counting_line", 2), ("finish_line", 2)):
         points = config[name]
-        if not isinstance(points, list) or len(points) < minimum or (name != "roi" and len(points) != 2) or any(not isinstance(p, list) or len(p) != 2 or any(not isinstance(v, (int, float)) or not math.isfinite(v) or not 0 <= v <= 1 for v in p) for p in points):
+        if not isinstance(points, list) or not minimum <= len(points) <= 64 or (name != "roi" and len(points) != 2) or any(not isinstance(p, list) or len(p) != 2 or any(type(v) not in (int, float) or not math.isfinite(v) or not 0 <= v <= 1 for v in p) for p in points):
             raise ValueError(f"{name} harus berisi koordinat normalisasi [0, 1]")
     if any(config[name][0] == config[name][1] for name in ("start_line", "counting_line", "finish_line")) or config["direction"] not in (-1, 1):
         raise ValueError("Garis penghitung atau arah tidak valid")
@@ -131,13 +136,19 @@ def speed_between_crossings(start, finish, min_longitudinal_m=0):
 
 
 class Pipeline:
-    def __init__(self, store):
+    def __init__(self, store, config=None, source=None, config_version=None, preview_fps=6, preview_width=960):
         self.store = store
+        self.config = config
+        self.source = source
+        self.config_version = config_version
+        self.preview_period = 1 / preview_fps
+        self.preview_width = preview_width
         self.latest_frame = None
+        self.latest_preview = None
         self._stop = threading.Event()
         self._thread = None
         self._start_lock = threading.Lock()
-        self._status = {"source": "disconnected", "pipeline": "starting", "model": "loading", "calibration": "missing", "timestamp": "unavailable", "speed_available": False, "database": "ok"}
+        self._status = {"source": "disconnected", "pipeline": "starting", "model": "loading", "calibration": "missing", "timestamp": "unavailable", "speed_available": False, "database": "ok", "frame_at": None, "session_id": None}
 
     def status(self):
         return dict(self._status)
@@ -160,35 +171,48 @@ class Pipeline:
     def stop(self):
         self._stop.set()
         if self._thread:
-            self._thread.join(timeout=5)
+            self._thread.join(timeout=12)
+        return not self._thread or not self._thread.is_alive()
 
     def _run(self):
         try:
             import av
             import cv2
             from ultralytics import YOLO
-            config = load_config()
+            config = self.config if self.config is not None else load_config()
             matrix = calibration_matrix(config)
             quality = config.get("calibration", {}).get("quality", "measured") if matrix is not None else None
             area = config["calibration"].get("area", config["calibration"]["image_points"]) if matrix is not None else None
             self._status.update(calibration=("estimated" if quality == "estimated" else "active") if matrix is not None else "missing", model="loading")
             model = YOLO(config["model"])
-            self._status.update(model=config["model"], pipeline="running")
-        except Exception as exc:
-            self._status.update(pipeline="error", model="error", error=str(exc))
+            model_label = Path(config["model"]).name if self.source is not None else config["model"]
+            self._status.update(model=model_label, pipeline="running")
+        except Exception:
+            self._status.update(pipeline="error", model="error", error="Model deteksi tidak dapat dimuat.")
             return
         source = str(config["source"])
-        remote = source.startswith(("http://", "https://", "rtsp://"))
+        remote = self.source.live if self.source is not None else source.startswith(("http://", "https://", "rtsp://"))
         while not self._stop.is_set():
             session = None
             reader = None
+            coverage = None
+            container = None
+            reader_failed = threading.Event()
             session_stop = threading.Event()
             frames = queue.Queue(maxsize=1)
             try:
-                container = av.open(source, timeout=(10, 10))
-                session = self.store.start_session()
-                self._status.update(source="connected", timestamp="unavailable", speed_available=False)
+                options = {"rtsp_transport": "tcp"} if source.startswith(("rtsp://", "rtsps://")) else None
+                container = av.open(source, format=config.get("input_format"), timeout=(5, 5), options=options)
+                if self.source is None:
+                    session = self.store.start_session()
+                else:
+                    session = self.store.start_session(
+                        "demo" if self.source.demo else "live", self.source.id, self.source.name, self.config_version)
+                    coverage = CoverageWindow(self.store, session)
+                self._status.update(source="disconnected", pipeline="running", timestamp="unavailable",
+                                    speed_available=False, session_id=session, frame_at=None, source_error=None)
                 self.latest_frame = None
+                self.latest_preview = None
                 # Persisted tracker state must not cross source sessions.
                 predictor = getattr(model, "predictor", None)
                 for tracker in getattr(predictor, "trackers", []):
@@ -202,7 +226,7 @@ class Pipeline:
                             # shortcut: skipped frames can lose tracks; use frame_step=1 when accuracy matters.
                             if not remote and frame_index % config["frame_step"]:
                                 continue
-                            item = (frame.to_ndarray(format="bgr24"), float(frame.pts * frame.time_base) if frame.pts is not None and frame.time_base is not None else None)
+                            item = (frame.to_ndarray(format="bgr24"), float(frame.pts * frame.time_base) if frame.pts is not None and frame.time_base is not None else None, datetime.now(timezone.utc))
                             if remote:
                                 try:
                                     frames.put_nowait(item)
@@ -219,8 +243,9 @@ class Pipeline:
                                         break
                                     except queue.Full:
                                         pass
-                    except Exception as exc:
-                        self._status["source_error"] = str(exc)
+                    except Exception:
+                        reader_failed.set()
+                        self._status["source_error"] = "Pembacaan sumber terhenti."
                     finally:
                         container.close()
                         session_stop.set()
@@ -229,11 +254,14 @@ class Pipeline:
                 reader.start()
                 tracks = {}
                 counted = set()
+                last_seen = {}
+                next_prune = time.monotonic() + 10
                 last_timestamp = None
                 playback_origin = None
+                next_preview = 0
                 while not self._stop.is_set() and (not session_stop.is_set() or not frames.empty()):
                     try:
-                        frame, timestamp = frames.get(timeout=0.5)
+                        frame, timestamp, captured_at = frames.get(timeout=0.5)
                     except queue.Empty:
                         continue
                     timestamp_valid = timestamp is not None and math.isfinite(timestamp) and (last_timestamp is None or 0 < timestamp - last_timestamp <= 2)
@@ -252,25 +280,40 @@ class Pipeline:
                             break
                     try:
                         results = model.track(frame, persist=True, tracker="bytetrack.yaml", classes=list(LABELS), conf=config["confidence"], imgsz=config["image_size"], verbose=False)
-                    except Exception as exc:
-                        self._status.update(pipeline="error", error=f"Inferensi gagal: {exc}")
+                    except Exception:
+                        self._status.update(pipeline="error", error="Model gagal menganalisis frame.")
                         break
+                    observed_at = captured_at if remote else datetime.now(timezone.utc)
+                    observed_iso = observed_at.isoformat()
+                    self._status.update(source="connected", frame_at=observed_iso)
+                    if coverage is not None:
+                        try:
+                            coverage.observe(observed_at)
+                        except Exception:
+                            self._status.update(database="error", database_error="Cakupan tidak dapat disimpan.")
+                    tick = time.monotonic()
+                    if tick >= next_prune:
+                        expired = [identifier for identifier, seen in last_seen.items() if tick - seen > 10]
+                        for identifier in expired:
+                            last_seen.pop(identifier)
+                            tracks.pop(identifier, None)
+                            counted.discard(identifier)
+                        next_prune = tick + 10
+                    preview_due = self.source is None or tick >= next_preview
                     h, w = frame.shape[:2]
                     points = lambda seq: [(int(x * w), int(y * h)) for x, y in seq]
-                    import numpy as np
-                    cv2.polylines(frame, [np.array(points(config["roi"]), dtype=np.int32)], True, (0, 210, 255), 2)
-                    lines = (("counting_line", (255, 180, 0), "START / COUNT"),) if config["start_line"] == config["counting_line"] else (("start_line", (80, 220, 80), "START"), ("counting_line", (255, 180, 0), "COUNT"))
-                    for name, color, title in (*lines, ("finish_line", (130, 145, 255), "FINISH")):
-                        ends = points(config[name])
-                        cv2.line(frame, *ends, color, 2)
-                        cv2.putText(frame, title, (ends[0][0], max(14, ends[0][1] - 5)),
-                                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA)
+                    plain_frame = None
+                    if preview_due:
+                        if self.source is not None:
+                            plain_frame = encode_preview(cv2, frame, self.preview_width)
+                        draw_guides(cv2, frame, config, points, matrix is not None)
                     boxes = results[0].boxes
                     if boxes is not None and boxes.id is not None:
                         for xyxy, identifier, cls in zip(boxes.xyxy.cpu().tolist(), boxes.id.cpu().tolist(), boxes.cls.cpu().tolist()):
                             track_id, cls = int(identifier), int(cls)
                             if cls not in LABELS:
                                 continue
+                            last_seen[track_id] = tick
                             x1, y1, x2, y2 = xyxy
                             point = ((x1 + x2) / (2 * w), y2 / h)
                             if not in_polygon(point, config["roi"]):
@@ -311,54 +354,129 @@ class Pipeline:
                             speed_status = ("estimated" if quality == "estimated" else "valid") if speed is not None else ("missing" if matrix is None else "calculating" if track["start"] is not None else "unavailable")
                             if previous is not None and track_id not in counted and crossed(previous, point, config["counting_line"], config["direction"]):
                                 try:
-                                    self.store.add_event(session, track_id, label, speed, speed_status)
+                                    if self.source is None:
+                                        self.store.add_event(session, track_id, label, speed, speed_status)
+                                    else:
+                                        self.store.add_event(session, track_id, label, speed, speed_status,
+                                            video_position_seconds=timestamp if timestamp_valid and not remote else None,
+                                            timestamp=observed_iso)
                                     counted.add(track_id)
                                     track["speed_saved"] = speed is not None
                                     self._status["database"] = "ok"
-                                except Exception as exc:
-                                    self._status.update(database="error", database_error=str(exc))
+                                except Exception:
+                                    self._status.update(database="error", database_error="Hitungan kendaraan tidak dapat disimpan.")
                             if track_id in counted and speed is not None and not track["speed_saved"]:
                                 try:
                                     self.store.update_event_speed(session, track_id, speed, speed_status)
                                     track["speed_saved"] = True
                                     self._status["database"] = "ok"
-                                except Exception as exc:
-                                    self._status.update(database="error", database_error=str(exc))
+                                except Exception:
+                                    self._status.update(database="error", database_error="Estimasi kecepatan tidak dapat disimpan.")
                             track["previous"] = point
                             track["previous_time"] = timestamp if timestamp_valid else None
-                            cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), (0, 220, 130), 2)
-                            text = f"{label} #{track_id}"
-                            cv2.putText(frame, text, (int(x1), max(18, int(y1) - 7)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 180), 2, cv2.LINE_AA)
-                            speed_text = f"{'Est. ' if quality == 'estimated' else ''}{speed:.0f} km/jam" if speed is not None else ("Jarak tidak cukup" if track["finished"] else {"missing": "Belum dikalibrasi", "calculating": "Mengukur...", "unavailable": "Menunggu START"}[speed_status])
-                            cv2.putText(frame, speed_text, (int(x1), min(h - 4, int(y2) + 16)), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 180), 1, cv2.LINE_AA)
-                    ok, encoded = cv2.imencode('.jpg', frame)
-                    if ok:
-                        self.latest_frame = encoded.tobytes()
-            except Exception as exc:
-                self._status["source_error"] = str(exc)
+                            if preview_due:
+                                cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), (0, 220, 130), 2)
+                                cv2.putText(frame, f"{label} #{track_id}", (int(x1), max(18, int(y1) - 7)),
+                                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 180), 2, cv2.LINE_AA)
+                                if speed is not None:
+                                    speed_text = f"{'Est. ' if quality == 'estimated' else ''}{speed:.0f} km/jam"
+                                    cv2.putText(frame, speed_text, (int(x1), min(h - 4, int(y2) + 16)),
+                                                cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 180), 1, cv2.LINE_AA)
+                    if preview_due:
+                        encoded = encode_preview(cv2, frame, self.preview_width)
+                        if encoded is not None:
+                            self.latest_frame = encoded
+                            self.latest_preview = (encoded, plain_frame)
+                        next_preview = tick + self.preview_period
+            except Exception:
+                reader_failed.set()
+                self._status["source_error"] = "Sumber video tidak dapat dibuka."
             finally:
                 session_stop.set()
                 if reader:
-                    reader.join(timeout=1)
-                if 'container' in locals():
-                    if not reader:
-                        try:
-                            container.close()
-                        except Exception:
-                            pass
-                    del container
+                    reader.join(timeout=6)
+                elif container is not None:
+                    container.close()
                 if session is not None:
                     try:
-                        self.store.end_session(session)
-                    except Exception as exc:
-                        self._status.update(database="error", database_error=str(exc))
+                        if coverage is None:
+                            self.store.end_session(session)
+                        else:
+                            coverage.flush()
+                            if self._stop.is_set():
+                                reason = "stopped"
+                            elif self._status["pipeline"] == "error" or reader_failed.is_set():
+                                reason = "error"
+                            else:
+                                reason = "disconnected" if remote else "finished"
+                            self.store.end_session(session, reason)
+                    except Exception:
+                        self._status.update(database="error", database_error="Sesi pemantauan tidak dapat ditutup.")
                 self._status.update(source="disconnected", timestamp="unavailable", speed_available=False)
                 if remote:
                     self.latest_frame = None
+                    self.latest_preview = None
             if self._status["pipeline"] == "error":
                 return
-            if not remote:
-                self._status["pipeline"] = "ended"
+            if not remote and not self._stop.is_set():
+                if reader_failed.is_set():
+                    self._status.update(pipeline="error", error="Video tidak dapat diputar.")
+                else:
+                    self._status["pipeline"] = "ended"
                 return
+            if self._stop.is_set():
+                break
+            self._status["pipeline"] = "reconnecting"
             self._stop.wait(3)
         self._status["pipeline"] = "stopped"
+
+
+class CoverageWindow:
+    """Persist a run of observed frames, splitting it when the source stops advancing."""
+
+    def __init__(self, store, session):
+        self.store = store
+        self.session = session
+        self.start = self.end = self.saved = None
+        self.coverage_id = None
+
+    def observe(self, observed):
+        if self.end is not None and not 0 <= (observed - self.end).total_seconds() <= 5:
+            self.flush()
+            self.start = self.end = self.saved = None
+            self.coverage_id = None
+        self.start = self.start or observed
+        self.end = observed
+        if self.saved is None or (observed - self.saved).total_seconds() >= 2:
+            self.flush()
+
+    def flush(self):
+        if self.end is not None and self.end != self.saved:
+            self.coverage_id = self.store.record_coverage(self.session, self.coverage_id,
+                self.start.isoformat(), self.end.isoformat())
+            self.saved = self.end
+
+
+def encode_preview(cv2, frame, max_width):
+    h, w = frame.shape[:2]
+    if w > max_width:
+        frame = cv2.resize(frame, (max_width, round(h * max_width / w)), interpolation=cv2.INTER_AREA)
+    ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 82])
+    return encoded.tobytes() if ok else None
+
+
+def draw_guides(cv2, frame, config, points, has_speed_calibration):
+    import numpy as np
+
+    cv2.polylines(frame, [np.array(points(config["roi"]), dtype=np.int32)], True, (0, 210, 255), 2)
+    shared_line = config["start_line"] == config["counting_line"]
+    lines = [("counting_line", (255, 180, 0), "START / COUNT" if shared_line and has_speed_calibration else "COUNT")]
+    if has_speed_calibration:
+        if not shared_line:
+            lines.append(("start_line", (80, 220, 80), "START"))
+        lines.append(("finish_line", (130, 145, 255), "FINISH"))
+    for name, color, title in lines:
+        a, b = points(config[name])
+        cv2.line(frame, a, b, color, 2)
+        cv2.putText(frame, title, (a[0], max(14, a[1] - 5)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA)

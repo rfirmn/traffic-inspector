@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, icon_link %}
+{% block content %}
+<header class="page-heading"><div><h1>Monitor</h1><p>Pratinjau kamera dan aktivitas kendaraan dari sesi aktif.</p></div>{{ icon_link('/sumber','settings','Kelola sumber') }}</header>
+<p class="notice" id="monitor-notice" role="status" hidden></p>
+<div class="monitor-grid">
+  <section class="panel preview-panel" aria-labelledby="monitor-name">
+    <header class="panel-header"><div class="panel-heading-icon"><span class="tile-icon green">{{ icon('camera') }}</span><div><h2 id="monitor-name">Sumber kamera</h2><p id="monitor-source-type">Memuat konfigurasi</p></div></div><span class="pill" id="monitor-status" data-tone="neutral"><i></i><span>Memeriksa status</span></span></header>
+    <div class="video-frame" id="video-frame">
+      <img id="camera-image" alt="Pratinjau kamera lalu lintas" hidden>
+      <div class="video-empty" id="video-empty"><span>{{ icon('camera') }}</span><strong id="video-blank-title">Menunggu kamera</strong><p id="video-blank-description">Status sumber akan muncul di sini.</p></div>
+    </div>
+    <div class="video-toolbar">
+      <label class="switch-field"><input id="annotations" type="checkbox" checked><span class="switch" aria-hidden="true"></span><span>Anotasi</span></label>
+      <button class="button compact" id="replay" type="button" hidden>{{ icon('reload') }} Putar ulang</button>
+      <button class="icon-button" type="button" id="fullscreen" title="Layar penuh" aria-label="Layar penuh">{{ icon('expand') }}</button>
+    </div>
+    <details class="technical-details"><summary>{{ icon('info') }} Detail teknis</summary><dl class="technical-grid"><div><dt>Model</dt><dd id="technical-model">—</dd></div><div><dt>Kalibrasi</dt><dd id="technical-calibration">—</dd></div><div><dt>Waktu video</dt><dd id="technical-timestamp">—</dd></div><div><dt>Penyimpanan</dt><dd id="technical-storage">—</dd></div></dl></details>
+  </section>
+  <div class="monitor-side">
+    <section class="panel monitor-total" aria-labelledby="session-title"><header class="panel-header"><div><h2 id="session-title">Hitungan sesi</h2><p id="monitor-session">Belum ada sesi</p></div><span class="tile-icon green">{{ icon('activity') }}</span></header><div class="monitor-total-body"><strong id="session-total">—</strong><span>kendaraan tercatat</span></div><p id="monitor-frame-at" class="session-time">Frame terakhir · —</p></section>
+    <section class="panel" aria-labelledby="monitor-activity-title"><header class="panel-header"><div><h2 id="monitor-activity-title">Aktivitas sesi</h2><p>Kendaraan terakhir</p></div>{{ icon('history', 'muted-icon') }}</header><ul class="monitor-events" id="monitor-events"><li class="empty-cell">Menunggu sesi kamera.</li></ul><a id="session-history" href="/riwayat" class="panel-foot-link">Lihat riwayat {{ icon('arrow-right') }}</a></section>
+  </div>
+</div>
+{% endblock %}

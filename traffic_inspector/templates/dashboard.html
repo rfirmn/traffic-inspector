@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, icon_link, metric, chart, composition, event_table %}
+{% block content %}
+<header class="page-heading"><div><h1>Dashboard</h1><p>Analisis volume dan cakupan pemantauan kendaraan.</p></div>{{ icon_link('/monitor','camera','Buka monitor') }}</header>
+<form class="panel filter-panel" id="filters" action="/dashboard" method="get" aria-label="Filter dashboard">
+  <div class="filter-field"><label for="period">Periode</label><select id="period"><option value="today">Hari ini</option><option value="week">7 hari terakhir</option><option value="custom">Rentang tanggal</option></select></div>
+  <div class="filter-field"><label for="start-date">Dari tanggal</label><input id="start-date" name="start_date" type="date" required></div>
+  <div class="filter-field"><label for="end-date">Sampai tanggal</label><input id="end-date" name="end_date" type="date" required></div>
+  <div class="filter-field"><label for="data-kind">Jenis data</label><select id="data-kind" name="kind"><option value="live">Operasional</option><option value="demo">Video contoh</option><option value="legacy">Data lama</option></select></div>
+  <button class="button primary" type="submit">{{ icon('filter') }} Terapkan</button>
+</form>
+<p class="notice" id="data-notice" role="status" hidden></p>
+<div class="metric-grid">
+  {{ metric('metric-total','Kendaraan tercatat','Total dalam periode','activity') }}
+  {{ metric('metric-coverage','Durasi terpantau','Waktu kamera dengan data','clock','blue') }}
+  {{ metric('metric-peak','Puncak volume','Interval dengan hitungan tertinggi','chart','green') }}
+  {{ metric('metric-top-type','Jenis terbanyak','Berdasarkan kendaraan tercatat','car','amber') }}
+</div>
+<div class="analytics-grid">
+  {{ chart() }}
+  {{ composition() }}
+</div>
+<section class="panel" aria-labelledby="recent-title">
+  <header class="panel-header"><div><h2 id="recent-title">Kendaraan terbaru</h2><p>Sesuai periode yang dipilih</p></div><a class="button compact" href="/riwayat" id="dashboard-history">{{ icon('arrow-right') }} Lihat riwayat</a></header>
+  {{ event_table() }}
+</section>
+{% endblock %}

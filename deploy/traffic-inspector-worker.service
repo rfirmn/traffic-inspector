@@ -1,0 +1,28 @@
+[Unit]
+Description=Traffic Inspector camera and vehicle detection worker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=traffic-inspector
+Group=traffic-inspector
+SupplementaryGroups=video
+WorkingDirectory=/var/lib/traffic-inspector
+Environment=PYTHONPATH=/opt/traffic-inspector
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/traffic-inspector/traffic-inspector.env
+StateDirectory=traffic-inspector
+StateDirectoryMode=0750
+UMask=0077
+ExecStart=/opt/traffic-inspector/.venv/bin/python -m traffic_inspector.worker
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=30s
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

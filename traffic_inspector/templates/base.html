@@ -1,0 +1,54 @@
+{% from 'components.html' import icon, brand %}
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f7f8fa">
+  <meta name="csrf-token" content="{{ csrf_token|default('') }}">
+  <title>{{ title }} · Traffic Inspector</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  {% block scripts %}<script type="module" src="/static/app.js"></script>{% endblock %}
+</head>
+<body data-page="{{ page }}">
+<a class="skip-link" href="#main">Lewati ke konten</a>
+{% set pages = [('beranda','/','home','Beranda'), ('dashboard','/dashboard','chart','Dashboard'), ('monitor','/monitor','camera','Monitor'), ('riwayat','/riwayat','history','Riwayat'), ('sumber','/sumber','settings','Sumber')] %}
+{% block layout %}
+<div class="shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">{{ brand() }}</div>
+    <nav aria-label="Navigasi utama" class="sidebar-nav">
+      {% for id, url, glyph, label in pages %}
+      <a class="nav-link" href="{{ url }}"{% if page == id %} aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span></a>
+      {% endfor %}
+    </nav>
+    <div class="sidebar-footer">
+      <a href="/akun" class="account-link"{% if page == 'akun' %} aria-current="page"{% endif %}><span class="avatar">{{ icon('user') }}</span><span class="account-name"><strong>{{ username }}</strong><small>Akun operator</small></span>{{ icon('chevron-right', 'muted-icon') }}</a>
+    </div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="breadcrumbs" aria-label="Lokasi halaman"><span>Traffic Inspector</span>{{ icon('chevron-right') }}<strong>{{ title }}</strong></div>
+      <div class="mobile-brand">{{ brand() }}</div>
+      <div class="topbar-right">
+        <span class="topbar-clock" id="clock">— WIB</span>
+        <span class="pill topbar-state" id="global-status" data-tone="neutral"><i></i><span>Memeriksa status</span></span>
+        <a href="/sumber" class="icon-button mobile-settings" aria-label="Sumber kamera"{% if page == 'sumber' %} aria-current="page"{% endif %}>{{ icon('settings') }}</a>
+        <a href="/akun" class="icon-button mobile-settings" aria-label="Akun operator"{% if page == 'akun' %} aria-current="page"{% endif %}>{{ icon('user') }}</a>
+      </div>
+    </header>
+    <main id="main" class="main" tabindex="-1">
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="shell-footer"><span>Traffic Inspector</span><span>{{ icon('clock') }} Waktu sistem · WIB</span></footer>
+  </div>
+  <nav class="mobile-nav" aria-label="Navigasi utama">
+    {% for id, url, glyph, label in pages[:4] %}
+    <a href="{{ url }}"{% if page == id %} aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span></a>
+    {% endfor %}
+  </nav>
+</div>
+{% endblock %}
+</body>
+</html>

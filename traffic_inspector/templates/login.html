@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, brand %}
+{% block scripts %}{% endblock %}
+{% block layout %}
+<div class="login-shell">
+  <main class="login-main" id="main">
+    {{ brand() }}
+    <section class="panel login-panel" aria-labelledby="login-title">
+      <div class="tile-icon green">{{ icon('lock') }}</div>
+      <h1 id="login-title">Masuk</h1>
+      <p>Gunakan akun operator untuk membuka pemantauan.</p>
+      <form method="post" action="/masuk">
+        <input type="hidden" name="next" value="{{ next|default('/') }}">
+        {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
+        <label class="filter-field" for="username"><span>Nama pengguna</span><input id="username" name="username" autocomplete="username" required></label>
+        <label class="filter-field" for="password"><span>Kata sandi</span><input id="password" name="password" type="password" autocomplete="current-password" required></label>
+        {% if error %}<p class="notice" data-tone="danger" role="alert">{{ error }}</p>{% endif %}
+        <button class="button primary" type="submit">Masuk {{ icon('arrow-right') }}</button>
+      </form>
+    </section>
+  </main>
+  <div class="login-art" aria-hidden="true"><div class="hero-pattern"><div class="road road-one"></div><div class="road road-two"></div><div class="road road-three"></div><i></i><i></i><i></i></div></div>
+</div>
+{% endblock %}

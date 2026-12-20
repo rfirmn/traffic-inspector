@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, event_table %}
+{% block content %}
+<header class="page-heading"><div><h1>Riwayat</h1><p>Telusuri kendaraan, sumber, dan sesi pemantauan.</p></div><a class="button" href="/api/events.csv" id="export-csv">{{ icon('download') }} Unduh CSV</a></header>
+<form class="panel filter-panel history-filter" id="filters" action="/riwayat" method="get" aria-label="Filter riwayat">
+  <div class="filter-field"><label for="start-date">Dari tanggal</label><input id="start-date" name="start_date" type="date" required></div>
+  <div class="filter-field"><label for="end-date">Sampai tanggal</label><input id="end-date" name="end_date" type="date" required></div>
+  <div class="filter-field"><label for="data-kind">Jenis data</label><select id="data-kind" name="kind"><option value="live">Operasional</option><option value="demo">Video contoh</option><option value="legacy">Data lama</option></select></div>
+  <div class="filter-field"><label for="vehicle-type">Kendaraan</label><select name="vehicle_type" id="vehicle-type"><option value="">Semua jenis</option><option value="car">Mobil</option><option value="motorcycle">Motor</option><option value="bus">Bus</option><option value="truck">Truk</option></select></div>
+  <div class="filter-field"><label for="session-select">Sesi</label><select name="session_id" id="session-select"><option value="">Semua sesi</option></select></div>
+  <button class="button primary" type="submit">{{ icon('filter') }} Terapkan</button>
+</form>
+<div class="interval-note" id="interval-note" hidden><span id="interval-label"></span><button class="button compact" type="button" id="clear-interval">Hapus interval</button></div>
+<p class="notice" id="data-notice" role="status" hidden></p>
+<section class="panel session-summary" id="session-summary" aria-labelledby="history-session-title" hidden>
+  <header class="panel-header"><div><h2 id="history-session-title">Detail sesi</h2><p id="history-session-label">—</p></div><span class="pill" id="history-session-status" data-tone="neutral"><i></i><span>—</span></span></header>
+  <dl class="technical-grid"><div><dt>Mulai</dt><dd id="session-start">—</dd></div><div><dt>Berakhir</dt><dd id="session-end">—</dd></div><div><dt>Durasi terpantau</dt><dd id="session-coverage">—</dd></div><div><dt>Kendaraan tercatat</dt><dd id="session-count">—</dd></div></dl>
+</section>
+<section class="panel" aria-labelledby="events-title">
+  <header class="panel-header"><div><h2 id="events-title">Kendaraan tercatat</h2><p id="results-total" role="status">Memuat riwayat…</p></div>{{ icon('history','muted-icon') }}</header>
+  {{ event_table('events-body', true) }}
+  <footer class="pagination"><button class="button compact" id="previous-page" type="button" disabled>{{ icon('chevron-left') }} Sebelumnya</button><span id="page-indicator">Halaman 1</span><button class="button compact" id="next-page" type="button" disabled>Berikutnya {{ icon('chevron-right') }}</button></footer>
+</section>
+{% endblock %}

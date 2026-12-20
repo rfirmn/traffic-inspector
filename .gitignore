@@ -4,6 +4,7 @@ venv/
 .env
 .env.*
 !.env.example
+.runtime/
 
 # Cache Python dan hasil pengujian
 __pycache__/

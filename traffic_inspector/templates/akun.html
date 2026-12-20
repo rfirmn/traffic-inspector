@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon %}
+{% block content %}
+<header class="page-heading"><div><h1>Akun</h1><p>Sesi masuk operator Traffic Inspector.</p></div></header>
+<section class="panel account-panel" aria-label="Akun operator">
+  <div class="profile-info"><span class="avatar">{{ icon('user') }}</span><div><h2>{{ username }}</h2><p>Akun operator</p></div></div>
+  <form method="post" action="/keluar"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">{{ icon('logout') }} Keluar</button></form>
+</section>
+{% endblock %}

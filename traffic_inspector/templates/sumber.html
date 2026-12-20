@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, icon_link %}
+{% block content %}
+<header class="page-heading"><div><h1>Sumber</h1><p>Kelola sumber video dan area penghitungan kendaraan.</p></div>{{ icon_link('/monitor','camera','Buka monitor') }}</header>
+<p class="notice" id="source-notice" role="status" hidden></p>
+<div class="source-grid">
+  <section class="panel" aria-labelledby="sources-title">
+    <header class="panel-header"><div><h2 id="sources-title">Sumber video</h2><p>Satu sumber berjalan pada satu waktu</p></div>{{ icon('camera','muted-icon') }}</header>
+    <div class="source-list" id="source-list"><p class="empty-cell">Memuat sumber…</p></div>
+  </section>
+  <section class="panel" aria-labelledby="geometry-title">
+    <header class="panel-header"><div><h2 id="geometry-title">Area penghitungan</h2><p>Atur area, garis, dan arah untuk kamera.</p></div>{{ icon('settings','muted-icon') }}</header>
+    <div class="geometry-body">
+      <p id="geometry-unavailable" class="inline-empty">Konfigurasi area tersedia ketika kamera dipilih.</p>
+      <form id="geometry-form" hidden>
+        <div class="geometry-top"><button type="button" class="button compact" id="load-frame">{{ icon('reload') }} Ambil frame</button><label class="filter-field" for="geometry-tool"><span>Titik yang diedit</span><select id="geometry-tool"></select></label></div>
+        <div class="geometry-frame" id="geometry-frame" hidden><img id="geometry-image" alt="Frame kamera untuk penyetelan garis hitung"><svg id="geometry-overlay" aria-hidden="true" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div>
+        <p id="geometry-instructions" class="field-help">Pilih titik dan klik posisi pada frame. Posisi juga dapat diubah dengan memasukkan koordinat 0 sampai 1.</p>
+        <fieldset><legend>Area pantau</legend><div id="roi-points" class="geometry-points"></div></fieldset>
+        <fieldset><legend>Garis hitung</legend><div id="line-points" class="geometry-points"></div></fieldset>
+        <div class="geometry-footer"><label class="filter-field" for="geometry-direction"><span>Arah lintasan</span><select id="geometry-direction"><option value="1">Arah 1</option><option value="-1">Arah sebaliknya</option></select></label><button class="button primary" type="submit">{{ icon('check') }} Simpan konfigurasi</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

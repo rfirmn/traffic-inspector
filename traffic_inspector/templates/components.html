@@ -1,0 +1,52 @@
+{% macro icon(name, extra='') -%}
+<svg class="icon {{ extra }}" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro brand() -%}
+<a class="brand" href="/" aria-label="Traffic Inspector, beranda">
+  <span class="brand-mark">{{ icon('mark') }}</span>
+  <span>Traffic <strong>Inspector</strong></span>
+</a>
+{%- endmacro %}
+
+{% macro icon_link(href, name, label, class='button') -%}
+<a href="{{ href }}" class="{{ class }}">{{ icon(name) }}<span>{{ label }}</span></a>
+{%- endmacro %}
+
+{% macro metric(name, label, note, glyph, tone='green') -%}
+<section class="panel metric">
+  <div class="metric-top"><h2>{{ label }}</h2><span class="tile-icon {{ tone }}">{{ icon(glyph) }}</span></div>
+  <p class="metric-value" id="{{ name }}">—</p>
+  <p class="metric-note">{{ note }}</p>
+</section>
+{%- endmacro %}
+
+{% macro chart() -%}
+<section class="panel chart-panel" aria-labelledby="volume-title">
+  <header class="panel-header"><div><h2 id="volume-title">Volume kendaraan</h2><p id="chart-subtitle">Jumlah kendaraan per interval</p></div><span class="chart-key"><span><i></i> Kendaraan</span><span id="chart-gap-key" hidden><i></i> Tidak terpantau</span></span></header>
+  <div id="volume-chart" class="chart-wrap" aria-busy="true"><div class="chart-placeholder"><i></i><i></i><i></i><i></i></div></div>
+  <details class="chart-details" id="chart-details" hidden>
+    <summary>Lihat data grafik</summary>
+    <div class="table-scroll"><table><thead><tr><th scope="col">Interval</th><th scope="col">Kendaraan</th><th scope="col">Terpantau</th></tr></thead><tbody id="chart-data"></tbody></table></div>
+  </details>
+</section>
+{%- endmacro %}
+
+{% macro composition() -%}
+<section class="panel composition" aria-labelledby="composition-title">
+  <header class="panel-header"><div><h2 id="composition-title">Jenis kendaraan</h2><p>Komposisi pada periode terpilih</p></div>{{ icon('pie', 'muted-icon') }}</header>
+  <div id="composition-bar" class="composition-bar" aria-hidden="true"></div>
+  <ul class="composition-list" id="composition-list" aria-label="Jumlah berdasarkan jenis kendaraan">
+    {% for item in [('car','car','Mobil'), ('motorcycle','bike','Motor'), ('bus','bus','Bus'), ('truck','truck','Truk')] %}
+    <li><span class="type-mark {{ item[0] }}">{{ icon(item[1]) }}</span><span>{{ item[2] }}</span><strong id="count-{{ item[0] }}">—</strong><small id="share-{{ item[0] }}">—</small></li>
+    {% endfor %}
+  </ul>
+</section>
+{%- endmacro %}
+
+{% macro event_table(id='events-body', full=false) -%}
+<div class="table-scroll" tabindex="0" role="region" aria-label="Tabel kendaraan tercatat">
+  <table><thead><tr><th scope="col">Waktu pencatatan</th><th scope="col">Jenis kendaraan</th><th scope="col">ID pelacakan</th><th scope="col">Sesi</th>{% if full %}<th scope="col">Sumber</th><th scope="col">Kecepatan</th>{% endif %}</tr></thead>
+  <tbody id="{{ id }}"><tr><td colspan="{{ 6 if full else 4 }}" class="empty-cell">Memuat kendaraan…</td></tr></tbody></table>
+</div>
+{%- endmacro %}

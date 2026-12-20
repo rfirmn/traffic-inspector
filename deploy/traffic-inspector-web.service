@@ -1,0 +1,24 @@
+[Unit]
+Description=Traffic Inspector web and local API
+After=network.target
+
+[Service]
+Type=simple
+User=traffic-inspector
+Group=traffic-inspector
+WorkingDirectory=/opt/traffic-inspector
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/traffic-inspector/traffic-inspector.env
+StateDirectory=traffic-inspector
+StateDirectoryMode=0750
+UMask=0077
+ExecStart=/opt/traffic-inspector/.venv/bin/uvicorn app:app --workers 1
+Restart=on-failure
+RestartSec=3s
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

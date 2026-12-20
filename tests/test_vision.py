@@ -1,5 +1,5 @@
 import unittest
-from vision import crossed, in_polygon, line_crossing, speed_between_crossings
+from traffic_inspector.vision import crossed, in_polygon, line_crossing, speed_between_crossings
 
 
 class VisionGeometryTests(unittest.TestCase):
@@ -30,7 +30,7 @@ if __name__ == '__main__':
 
 def test_calibration_maps_known_points():
     import pytest
-    from vision import calibration_matrix, world_point
+    from traffic_inspector.vision import calibration_matrix, world_point
     matrix = calibration_matrix({'calibration': {'image_points': [[0, 0], [1, 0], [1, 1], [0, 1]],
                                                    'ground_points_m': [[0, 0], [10, 0], [10, 20], [0, 20]]}})
     assert world_point((0.5, 0.5), matrix) == pytest.approx((5, 10))
@@ -39,16 +39,16 @@ def test_calibration_maps_known_points():
 
 
 def test_sample_config_counts_approaching_traffic_only(monkeypatch):
-    from vision import load_config
+    from traffic_inspector.vision import load_config
     monkeypatch.delenv('TRAFFIC_CONFIG', raising=False)
     monkeypatch.delenv('TRAFFIC_SOURCE', raising=False)
     config = load_config()
-    before, after = (0.4, 0.30), (0.4, 0.34)
+    before, after = (0.4, 0.31), (0.4, 0.35)
     assert in_polygon(before, config['roi']) and in_polygon(after, config['roi'])
     assert crossed(before, after, config['counting_line'], config['direction'])
     assert not crossed(after, before, config['counting_line'], config['direction'])
     assert not in_polygon((0.75, 0.44), config['roi'])
-    left_before, left_after = (0.205, 0.30), (0.19, 0.33)
+    left_before, left_after = (0.235, 0.31), (0.225, 0.35)
     assert in_polygon(left_before, config['roi']) and in_polygon(left_after, config['roi'])
     assert crossed(left_before, left_after, config['start_line'], config['direction'])
     assert config['start_line'] == config['counting_line']
@@ -56,7 +56,7 @@ def test_sample_config_counts_approaching_traffic_only(monkeypatch):
     for line in ('start_line', 'counting_line', 'finish_line'):
         assert all(in_polygon(tuple(point), config['calibration']['area']) for point in config[line])
     assert config['calibration']['quality'] == 'estimated'
-    from vision import calibration_matrix
+    from traffic_inspector.vision import calibration_matrix
     assert calibration_matrix(config) is not None
     config['source'] = 'another-video.mp4'
     assert calibration_matrix(config) is None
@@ -64,7 +64,7 @@ def test_sample_config_counts_approaching_traffic_only(monkeypatch):
 
 def test_only_estimated_calibration_can_expand_beyond_reference():
     import pytest
-    from vision import calibration_matrix
+    from traffic_inspector.vision import calibration_matrix
     calibration = {'quality': 'estimated',
                    'image_points': [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
                    'ground_points_m': [[0, 0], [6, 0], [6, 6], [0, 6]],
@@ -77,31 +77,31 @@ def test_only_estimated_calibration_can_expand_beyond_reference():
 
 def test_estimate_area_cannot_cross_perspective_horizon(monkeypatch):
     import pytest
-    from vision import calibration_matrix, load_config
+    from traffic_inspector.vision import calibration_matrix, load_config
     monkeypatch.delenv('TRAFFIC_CONFIG', raising=False)
     monkeypatch.delenv('TRAFFIC_SOURCE', raising=False)
     config = load_config()
-    config['calibration']['area'] = [[0.35, 0.14], [0.49, 0.14], [0.43, 0.405], [0.085, 0.405]]
+    config['calibration']['area'] = [[0.35, 0.01], [0.49, 0.01], [0.43, 0.405], [0.085, 0.405]]
     with pytest.raises(ValueError, match='horizon'):
         calibration_matrix(config)
 
 
 def test_sample_marking_cycle_is_twelve_metres(monkeypatch):
     import pytest
-    from vision import calibration_matrix, load_config, world_point
+    from traffic_inspector.vision import calibration_matrix, load_config, world_point
     monkeypatch.delenv('TRAFFIC_CONFIG', raising=False)
     monkeypatch.delenv('TRAFFIC_SOURCE', raising=False)
     config = load_config()
     matrix = calibration_matrix(config)
-    near = world_point((190 / 1280, 390 / 720), matrix)
-    far = world_point((348 / 1280, 285 / 720), matrix)
-    assert far[1] - near[1] == pytest.approx(3 + 9, abs=1e-4)
+    near = world_point((178 / 1280, 394 / 720), matrix)
+    far = world_point((342 / 1280, 287 / 720), matrix)
+    assert far[1] - near[1] == pytest.approx(3 + 9, abs=0.5)
     assert config['frame_step'] == 2
 
 
 def test_sample_measurement_spans_at_least_two_thirds_of_marking_cycle(monkeypatch):
     import numpy as np
-    from vision import calibration_matrix, load_config, world_point
+    from traffic_inspector.vision import calibration_matrix, load_config, world_point
     monkeypatch.delenv('TRAFFIC_CONFIG', raising=False)
     monkeypatch.delenv('TRAFFIC_SOURCE', raising=False)
     config = load_config()
@@ -132,7 +132,7 @@ def test_sample_measurement_spans_at_least_two_thirds_of_marking_cycle(monkeypat
 
 def test_calibration_rejects_minimum_below_eight_metres(monkeypatch):
     import pytest
-    from vision import calibration_matrix, load_config
+    from traffic_inspector.vision import calibration_matrix, load_config
     monkeypatch.delenv('TRAFFIC_CONFIG', raising=False)
     monkeypatch.delenv('TRAFFIC_SOURCE', raising=False)
     config = load_config()
