@@ -86,7 +86,7 @@ function setGeometryHelp(message) { $('geometry-instructions').textContent = mes
 function sourceRow(source) {
   const row = make('div', 'source-list-row');
   const mark = make('span', `tile-icon ${source.demo ? 'amber' : 'green'}`);
-  mark.append(icon(source.demo ? 'play' : 'camera'));
+  mark.append(icon(source.demo ? 'play' : source.kind === 'webcam' ? 'webcam' : 'camera'));
   const info = make('div', 'source-description');
   info.append(make('strong', '', source.name), make('small', '', SOURCE_TYPES[source.kind] || 'Sumber video'));
   const desired = state.desired_source_id === source.id;
@@ -114,7 +114,7 @@ function renderSources() {
   if (!camera) {
     const row = make('div', 'source-list-row');
     const mark = make('span', 'tile-icon');
-    mark.append(icon('camera'));
+    mark.append(icon('webcam'));
     const info = make('div', 'source-description');
     info.append(make('strong', '', 'Kamera belum dipasang'), make('small', '', 'Atur TRAFFIC_SOURCE pada Raspberry Pi untuk memakai webcam atau kamera jaringan.'));
     row.append(mark, info);

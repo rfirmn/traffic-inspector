@@ -1,4 +1,4 @@
-import { $, api, clock, page, setPill, setText, showClock, statusDisplay } from './common.js';
+import { $, SOURCE_TYPES, api, clock, page, setPill, setText, showClock, statusDisplay } from './common.js';
 
 const start = async () => {
   let renderStatus = () => {};
@@ -29,8 +29,11 @@ const start = async () => {
     const display = statusDisplay(status);
     setPill('global-status', display.label, display.tone);
     if (page === 'beranda') {
-      setText('hero-title', status?.source_name || 'Sumber pemantauan');
+      setText('hero-title', status?.source_name || 'Belum ada sumber aktif');
       setText('hero-description', display.text);
+      const sourceType = SOURCE_TYPES[status?.source_type] || '';
+      setText('hero-type', sourceType);
+      $('hero-type').hidden = !sourceType;
       setPill('hero-status', display.label, display.tone);
       setText('metric-camera', display.label);
       $('metric-camera').dataset.compact = 'true';

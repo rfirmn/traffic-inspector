@@ -12,16 +12,16 @@
 <p class="notice" id="data-notice" role="status" hidden></p>
 <div class="metric-grid">
   {{ metric('metric-total','Kendaraan tercatat','Total dalam periode','activity') }}
-  {{ metric('metric-coverage','Durasi terpantau','Waktu kamera dengan data','clock','blue') }}
-  {{ metric('metric-peak','Puncak volume','Interval dengan hitungan tertinggi','chart','green') }}
-  {{ metric('metric-top-type','Jenis terbanyak','Berdasarkan kendaraan tercatat','car','amber') }}
+  {{ metric('metric-coverage','Durasi terpantau','Waktu kamera dengan data','clock','violet') }}
+  {{ metric('metric-peak','Puncak volume','Interval dengan hitungan tertinggi','chart','orange') }}
+  {{ metric('metric-top-type','Jenis terbanyak','Berdasarkan kendaraan tercatat','car','green') }}
 </div>
 <div class="analytics-grid">
   {{ chart() }}
   {{ composition() }}
 </div>
 <section class="panel" aria-labelledby="recent-title">
-  <header class="panel-header"><div><h2 id="recent-title">Kendaraan terbaru</h2><p>Sesuai periode yang dipilih</p></div><a class="button compact" href="/riwayat" id="dashboard-history">{{ icon('arrow-right') }} Lihat riwayat</a></header>
+  <header class="panel-header"><div><h2 id="recent-title">Kendaraan terbaru</h2><p>Sesuai periode yang dipilih</p></div><a class="button compact" href="/riwayat" id="dashboard-history"><span>Lihat riwayat</span>{{ icon('arrow-right') }}</a></header>
   {{ event_table() }}
 </section>
 {% endblock %}
