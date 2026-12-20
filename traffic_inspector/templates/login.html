@@ -4,11 +4,10 @@
 {% block layout %}
 <div class="login-shell">
   <main class="login-main" id="main">
-    {{ brand() }}
-    <section class="panel login-panel" aria-labelledby="login-title">
-      <div class="tile-icon green">{{ icon('lock') }}</div>
-      <h1 id="login-title">Masuk</h1>
-      <p>Gunakan akun operator untuk membuka pemantauan.</p>
+    <section class="login-panel" aria-labelledby="login-title">
+      {{ brand() }}
+      <h1 id="login-title">Masuk ke pemantauan</h1>
+      <p>Gunakan akun operator yang disiapkan di perangkat.</p>
       <form method="post" action="/masuk">
         <input type="hidden" name="next" value="{{ next|default('/') }}">
         {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
@@ -17,8 +16,8 @@
         {% if error %}<p class="notice" data-tone="danger" role="alert">{{ error }}</p>{% endif %}
         <button class="button primary" type="submit">Masuk {{ icon('arrow-right') }}</button>
       </form>
+      <p class="login-foot">{{ icon('lock') }} Data pemantauan tersimpan lokal di perangkat ini.</p>
     </section>
   </main>
-  <div class="login-art" aria-hidden="true"><div class="hero-pattern"><div class="road road-one"></div><div class="road road-two"></div><div class="road road-three"></div><i></i><i></i><i></i></div></div>
 </div>
 {% endblock %}

@@ -4,35 +4,46 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f7f8fa">
+  <meta name="theme-color" content="#f4f3f0">
   <meta name="csrf-token" content="{{ csrf_token|default('') }}">
   <title>{{ title }} · Traffic Inspector</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="apple-mobile-web-app-title" content="Traffic">
+  <link rel="preload" href="/static/fonts/plus-jakarta-sans-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
   {% block scripts %}<script type="module" src="/static/app.js"></script>{% endblock %}
 </head>
 <body data-page="{{ page }}">
 <a class="skip-link" href="#main">Lewati ke konten</a>
 {% set pages = [('beranda','/','home','Beranda'), ('dashboard','/dashboard','chart','Dashboard'), ('monitor','/monitor','camera','Monitor'), ('riwayat','/riwayat','history','Riwayat'), ('sumber','/sumber','settings','Sumber')] %}
+{% set groups = [('Pemantauan', pages[:3]), ('Data', pages[3:4]), ('Pengaturan', pages[4:])] %}
 {% block layout %}
 <div class="shell">
   <aside class="sidebar">
     <div class="sidebar-brand">{{ brand() }}</div>
     <nav aria-label="Navigasi utama" class="sidebar-nav">
-      {% for id, url, glyph, label in pages %}
-      <a class="nav-link" href="{{ url }}"{% if page == id %} aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span></a>
+      {% for group, items in groups %}
+      <div class="nav-group">
+        <p class="nav-label">{{ group }}</p>
+        {% for id, url, glyph, label in items %}
+        <a class="nav-link" href="{{ url }}"{% if page == id %} aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span></a>
+        {% endfor %}
+      </div>
       {% endfor %}
     </nav>
     <div class="sidebar-footer">
-      <a href="/akun" class="account-link"{% if page == 'akun' %} aria-current="page"{% endif %}><span class="avatar">{{ icon('user') }}</span><span class="account-name"><strong>{{ username }}</strong><small>Akun operator</small></span>{{ icon('chevron-right', 'muted-icon') }}</a>
+      <a href="/akun" class="account-link"{% if page == 'akun' %} aria-current="page"{% endif %}><span class="avatar" aria-hidden="true">{{ (username or 'O')[:1]|upper }}</span><span class="account-name"><strong>{{ username }}</strong><small>Akun operator</small></span>{{ icon('chevron-right', 'muted-icon') }}</a>
     </div>
   </aside>
   <div class="workspace">
     <header class="topbar">
-      <div class="breadcrumbs" aria-label="Lokasi halaman"><span>Traffic Inspector</span>{{ icon('chevron-right') }}<strong>{{ title }}</strong></div>
+      <div class="breadcrumbs" aria-label="Lokasi halaman"><span>Traffic Inspector</span><span class="crumb-sep" aria-hidden="true">/</span><strong>{{ title }}</strong></div>
       <div class="mobile-brand">{{ brand() }}</div>
       <div class="topbar-right">
-        <span class="topbar-clock" id="clock">— WIB</span>
+        <span class="topbar-clock">{{ icon('clock') }}<span id="clock">— WIB</span></span>
         <span class="pill topbar-state" id="global-status" data-tone="neutral"><i></i><span>Memeriksa status</span></span>
         <a href="/sumber" class="icon-button mobile-settings" aria-label="Sumber kamera"{% if page == 'sumber' %} aria-current="page"{% endif %}>{{ icon('settings') }}</a>
         <a href="/akun" class="icon-button mobile-settings" aria-label="Akun operator"{% if page == 'akun' %} aria-current="page"{% endif %}>{{ icon('user') }}</a>
@@ -41,7 +52,6 @@
     <main id="main" class="main" tabindex="-1">
       {% block content %}{% endblock %}
     </main>
-    <footer class="shell-footer"><span>Traffic Inspector</span><span>{{ icon('clock') }} Waktu sistem · WIB</span></footer>
   </div>
   <nav class="mobile-nav" aria-label="Navigasi utama">
     {% for id, url, glyph, label in pages[:4] %}

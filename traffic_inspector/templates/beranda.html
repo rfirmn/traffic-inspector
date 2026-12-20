@@ -6,27 +6,27 @@
   <span class="heading-date">{{ icon('calendar') }}<span id="today-label">—</span></span>
 </header>
 <section class="source-hero" aria-labelledby="hero-title">
+  <div class="hero-art" aria-hidden="true"></div>
   <div class="hero-content">
-    <div class="hero-context"><span class="hero-camera">{{ icon('camera') }}</span><span>Sumber pemantauan</span></div>
+    <p class="eyebrow">{{ icon('camera') }}<span>Sumber pemantauan</span><span class="eyebrow-meta" id="hero-type" hidden></span></p>
     <h2 id="hero-title">Memuat sumber</h2>
     <p id="hero-description">Memeriksa sambungan kamera dan waktu frame terakhir.</p>
-    <div class="hero-actions"><a id="hero-action" href="/monitor" class="button hero-button">{{ icon('play') }}<span>Buka monitor</span>{{ icon('arrow-right', 'trailing-icon') }}</a><span class="pill" id="hero-status" data-tone="neutral"><i></i><span>Memeriksa status</span></span></div>
+    <div class="hero-actions"><a id="hero-action" href="/monitor" class="button primary">{{ icon('play') }}<span>Buka monitor</span></a><span class="pill" id="hero-status" data-tone="neutral"><i></i><span>Memeriksa status</span></span></div>
   </div>
-  <div class="hero-pattern" aria-hidden="true"><div class="road road-one"></div><div class="road road-two"></div><div class="road road-three"></div><i></i><i></i><i></i></div>
 </section>
 <p class="notice" id="data-notice" role="status" hidden></p>
 <div class="metric-grid">
   {{ metric('metric-total','Kendaraan tercatat','Total pemantauan hari ini','activity') }}
-  {{ metric('metric-coverage','Durasi terpantau','Waktu kamera dengan data','clock','blue') }}
+  {{ metric('metric-coverage','Durasi terpantau','Waktu kamera dengan data','clock','violet') }}
   {{ metric('metric-camera','Status kamera','Kondisi sumber saat ini','camera','green') }}
-  {{ metric('metric-last-frame','Frame terakhir','Waktu pembaruan kamera','signal','amber') }}
+  {{ metric('metric-last-frame','Frame terakhir','Waktu pembaruan kamera','signal','orange') }}
 </div>
 <div class="analytics-grid">
   {{ chart() }}
   {{ composition() }}
 </div>
 <section class="panel" aria-labelledby="recent-title">
-  <header class="panel-header"><div><h2 id="recent-title">Aktivitas terbaru</h2><p>Kendaraan tercatat hari ini</p></div>{{ icon_link('/riwayat','arrow-right','Lihat riwayat','button compact') }}</header>
+  <header class="panel-header"><div><h2 id="recent-title">Aktivitas terbaru</h2><p>Kendaraan tercatat hari ini</p></div><a href="/riwayat" class="button compact"><span>Lihat riwayat</span>{{ icon('arrow-right') }}</a></header>
   {{ event_table() }}
 </section>
 {% endblock %}

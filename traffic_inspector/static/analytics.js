@@ -67,30 +67,37 @@ function drawChart(trend, range, granularity) {
   const peak = Math.max(1, ...grouped.map(item => item.total ?? 0));
   const magnitude = 10 ** Math.floor(Math.log10(peak));
   const max = Math.ceil(peak / magnitude) * magnitude;
-  const left = Math.max(31, integer.format(max).length * 7 + 8);
-  const top = 10;
+  const left = Math.max(31, integer.format(max).length * 7 + 10);
   const bottom = 176;
-  const height = bottom - top;
-  const right = width - 7;
+  const right = width - 4;
   const unit = (right - left) / grouped.length;
-  const bars = svg('svg', { viewBox: `0 0 ${width} 205`, role: 'group', 'aria-label': 'Grafik volume kendaraan. Pilih batang untuk melihat Riwayat.' });
+  // Dot-matrix columns: each interval is a stack of square cells on a fixed pitch.
+  const cell = Math.max(3, Math.min(11, Math.floor(unit * .62)));
+  const pitch = cell + Math.max(2, Math.round(cell * .32));
+  const rows = Math.max(6, Math.floor((bottom - 8) / pitch));
+  const top = bottom - rows * pitch;
+  const height = bottom - top;
+  const bars = svg('svg', { viewBox: `0 0 ${width} 205`, role: 'group', 'aria-label': 'Grafik volume kendaraan. Pilih kolom untuk melihat Riwayat.' });
   const unobservedTitle = svg('desc');
-  unobservedTitle.textContent = 'Interval terpantau ditampilkan sebagai batang atau titik nol. Bidang bergaris menandai interval yang tidak terpantau.';
-  bars.append(unobservedTitle);
-  const intervals = Math.min(max, 4);
+  unobservedTitle.textContent = 'Setiap kolom titik adalah satu interval. Kolom berarsir menandai interval yang tidak terpantau.';
+  const defs = svg('defs');
+  const hatch = svg('pattern', { id: 'chart-hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
+  hatch.append(svg('rect', { width: 6, height: 6, class: 'chart-hatch-bg' }), svg('line', { x1: 0, y1: 0, x2: 0, y2: 6, class: 'chart-hatch-line' }));
+  defs.append(hatch);
+  bars.append(unobservedTitle, defs);
+  const intervals = [4, 3, 5, 2].find(count => max % count === 0) || 1;
   for (let index = 0; index <= intervals; index++) {
     const count = Math.ceil(max * index / intervals);
     const y = bottom - count / max * height;
-    const label = svg('text', { x: left - 8, y: y + 4, 'text-anchor': 'end', class: 'chart-label' });
+    const label = svg('text', { x: left - 10, y: Math.min(bottom, y + 4), 'text-anchor': 'end', class: 'chart-label' });
     label.textContent = integer.format(count);
-    bars.append(svg('line', { x1: left, x2: right, y1: y, y2: y, class: 'chart-grid-line' }), label);
+    bars.append(label);
   }
   const labelStep = Math.ceil(grouped.length / Math.max(2, Math.floor((width - left) / 62)));
   grouped.forEach((item, index) => {
     const x = left + unit * index;
-    const barWidth = Math.max(3, Math.min(29, unit * .64));
     const midpoint = x + unit / 2;
-    const barX = midpoint - barWidth / 2;
+    const cellX = midpoint - cell / 2;
     const lastDay = dateKey(new Date(dateOf(item.end).valueOf() - 1));
     const linkRange = { start_date: dateKey(item.start), end_date: lastDay, kind: range.kind };
     if (granularity === 'hour') Object.assign(linkRange, { start_at: item.start, end_at: item.end });
@@ -98,15 +105,16 @@ function drawChart(trend, range, granularity) {
     const a = svg('a', { href: pathWithQuery('/riwayat', linkRange), class: 'chart-mark', 'aria-label': `${label}, ${item.total == null ? 'tidak terpantau' : `${integer.format(item.total)} kendaraan`}. Buka riwayat interval ini.` });
     const title = svg('title');
     title.textContent = `${label} · ${item.total == null ? 'Tidak terpantau' : `${integer.format(item.total)} kendaraan`}`;
-    a.append(title, svg('rect', { x, y: top, width: unit, height, rx: 3, class: 'chart-hit-area' }));
+    a.append(title, svg('rect', { x: x + 1, y: top - 4, width: Math.max(1, unit - 2), height: height + 8, rx: 4, class: 'chart-hit-area' }));
     if (item.total == null) {
-      a.append(svg('rect', { x: barX, y: top, width: barWidth, height, rx: 3, class: 'chart-unobserved' }));
-      a.append(svg('line', { x1: midpoint, x2: midpoint, y1: top + 2, y2: bottom - 2, class: 'chart-unobserved-line' }));
-    } else if (item.total === 0) {
-      a.append(svg('circle', { cx: midpoint, cy: bottom, r: 3.5, class: 'chart-dot' }));
+      a.append(svg('rect', { x: cellX, y: top + pitch - cell, width: cell, height: height - pitch + cell, rx: Math.min(2, cell / 3), class: 'chart-unobserved' }));
     } else {
-      const barHeight = item.total / max * height;
-      a.append(svg('rect', { x: barX, y: bottom - barHeight, width: barWidth, height: barHeight, rx: Math.min(3, barWidth / 3), class: item.total === peak ? 'chart-bar chart-bar-active' : 'chart-bar' }));
+      const filled = item.total > 0 ? Math.max(1, Math.round(item.total / max * rows)) : 0;
+      const tone = item.total === peak ? 'chart-cell chart-cell-peak' : 'chart-cell chart-cell-on';
+      for (let row = 0; row < rows; row++) {
+        const y = bottom - (row + 1) * pitch + (pitch - cell);
+        a.append(svg('rect', { x: cellX, y, width: cell, height: cell, rx: Math.min(2, cell / 4), class: row < filled ? tone : 'chart-cell' }));
+      }
     }
     bars.append(a);
     if (index % labelStep === 0) {
