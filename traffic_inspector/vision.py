@@ -24,6 +24,19 @@ DEFAULT_CONFIG = {
     "calibration": None,
 }
 LABELS = {2: "Mobil", 3: "Motor", 5: "Bus", 7: "Truk"}
+# avfoundation defaults to 29.97 fps and yuv420p, which Mac cameras reject.
+AVFOUNDATION_OPTIONS = {"framerate": "30", "video_size": "1280x720", "pixel_format": "nv12"}
+
+
+def decode_frames(container):
+    """Decode video frames, retrying when a live device has no frame ready yet."""
+    while True:
+        try:
+            for packet in container.demux(video=0):
+                yield from packet.decode()
+            return
+        except BlockingIOError:
+            time.sleep(0.005)
 
 
 def in_polygon(point, polygon):
@@ -202,6 +215,8 @@ class Pipeline:
             frames = queue.Queue(maxsize=1)
             try:
                 options = {"rtsp_transport": "tcp"} if source.startswith(("rtsp://", "rtsps://")) else None
+                if config.get("input_format") == "avfoundation":
+                    options = AVFOUNDATION_OPTIONS
                 container = av.open(source, format=config.get("input_format"), timeout=(5, 5), options=options)
                 if self.source is None:
                     session = self.store.start_session()
@@ -220,7 +235,7 @@ class Pipeline:
 
                 def read_frames(container=container):
                     try:
-                        for frame_index, frame in enumerate(container.decode(video=0)):
+                        for frame_index, frame in enumerate(decode_frames(container)):
                             if session_stop.is_set() or self._stop.is_set():
                                 break
                             # shortcut: skipped frames can lose tracks; use frame_step=1 when accuracy matters.

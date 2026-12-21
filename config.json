@@ -115,5 +115,9 @@
       0.40486249999999996
     ]
   ],
-  "frame_step": 2
+  "frame_step": 2,
+  "camera": {
+    "source": "webcam:0",
+    "name": "Webcam"
+  }
 }
