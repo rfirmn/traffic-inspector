@@ -1,0 +1,4 @@
+{
+  "prompt": "Sourced directly from repository demo video data/traffic-highway.mp4 (frame 1245, 1280x720) and tracked with repository model yolo26n.pt + ByteTrack using config.json ROI and counting_line coordinates.",
+  "createdAt": "2026-12-21T09:37:02.033Z"
+}

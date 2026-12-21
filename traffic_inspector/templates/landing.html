@@ -1,0 +1,608 @@
+{% from 'components.html' import icon, brand %}
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f4f3f0">
+  <meta name="description" content="Pemantauan arus lalu lintas satu kamera dengan YOLO26n, ByteTrack, SQLite, dan antarmuka web lokal di Raspberry Pi 5.">
+  <title>Traffic Inspector · {{ title }}</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="preload" href="/static/fonts/plus-jakarta-sans-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/landing.css">
+  <script type="module" src="/static/landing.js"></script>
+</head>
+<body class="landing-page" data-page="landing">
+<!--
+THESIS: Pemantauan lalu lintas tepi satu perangkat yang transparan seperti meja kalibrasi teknis, menolak klaim SaaS cloud generik dan metrik promosi kosong.
+OWN-WORLD: Kertas batu hangat (#f4f3f0, #ffffff), tinta gelap (#1d1c1a), biru kobalt (#2b59e8), oranye garis hitung (#ffb020/#e8620c), garis presisi 1px dengan titik sudut ROI, serta Plus Jakarta Sans tabular.
+STORY: Pengunjung memahami bagaimana kamera dihitung lokal di Raspberry Pi 5, memercayai pemisahan data operasional dan penanda interval tak terpantau, lalu masuk ke panel operator.
+FIRST VIEWPORT: Navigasi pil mengambang di atas; kiri tesis utama dan tombol Masuk ke Pemantauan; kanan artboard kamera 16:9 interaktif dengan sakelar anotasi ROI dan ID ByteTrack nyata; bawah pita fakta sistem.
+FORM: Nuance 2.0 drafting-grid portfolio adaptation in incumbent Traffic Inspector design system (code-led brief-pinned).
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+-->
+<a class="skip-link" href="#main">Lewati ke konten</a>
+
+<header class="lp-header">
+  <div class="lp-container">
+    <nav class="lp-nav" aria-label="Navigasi pengenalan produk">
+      <div class="lp-nav-brand">
+        {{ brand() }}
+        <span class="pill" data-tone="good"><i></i><span>Raspberry Pi 5 · Lokal</span></span>
+      </div>
+      <div class="lp-nav-links">
+        <a href="#alur-kerja">Prinsip Hitung</a>
+        <a href="#antarmuka">Ruang Kerja</a>
+        <a href="#arsitektur">Perangkat</a>
+        <a href="#tanya-jawab">Tanya Jawab</a>
+      </div>
+      <div class="lp-nav-actions">
+        {% if logged_in %}
+        <a class="button compact" href="/monitor">{{ icon('camera') }}<span>Monitor</span></a>
+        <a class="button primary compact" href="/"><span>Buka Beranda</span>{{ icon('arrow-right') }}</a>
+        {% else %}
+        <a class="button primary compact" href="/masuk"><span>Masuk ke Pemantauan</span>{{ icon('arrow-right') }}</a>
+        {% endif %}
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="lp-hero" aria-labelledby="lp-hero-title">
+    <div class="lp-container">
+      <div class="lp-hero-grid">
+        <div class="lp-hero-copy">
+          <h1 id="lp-hero-title">Hitung arus kendaraan dari satu kamera, langsung di perangkat.</h1>
+          <p class="lp-lead">Traffic Inspector memproses stream kamera RTSP, webcam USB, atau video contoh menggunakan YOLO26n dan ByteTrack di Raspberry Pi 5. Seluruh hitungan sesi, penanda interval tak terpantau, hingga ekspor CSV tersimpan lokal di SQLite tanpa mengirim video ke cloud.</p>
+          <div class="lp-cta-row">
+            {% if logged_in %}
+            <a class="button primary" href="/"><span>Buka Beranda Operator</span>{{ icon('arrow-right') }}</a>
+            <a class="button" href="/monitor">{{ icon('play') }}<span>Lihat Monitor Aktif</span></a>
+            {% else %}
+            <a class="button primary" href="/masuk"><span>Masuk ke Pemantauan</span>{{ icon('arrow-right') }}</a>
+            <a class="button" href="#antarmuka"><span>Lihat Ruang Kerja</span></a>
+            {% endif %}
+          </div>
+          <ul class="lp-facts" aria-label="Ringkasan kemampuan utama">
+            <li>{{ icon('check') }}<span>Mobil, Motor, Bus, &amp; Truk</span></li>
+            <li>{{ icon('check') }}<span>Pelaporan zona waktu WIB</span></li>
+            <li>{{ icon('check') }}<span>Data lokal tanpa rekaman video permanen</span></li>
+          </ul>
+        </div>
+
+        <div class="lp-artboard" id="lp-artboard" data-annotations="on">
+          <span class="lp-handle tl" aria-hidden="true"></span>
+          <span class="lp-handle tr" aria-hidden="true"></span>
+          <span class="lp-handle bl" aria-hidden="true"></span>
+          <span class="lp-handle br" aria-hidden="true"></span>
+
+          <div class="lp-artboard-bar">
+            <div class="lp-artboard-title">
+              <span class="tile-icon green">{{ icon('camera') }}</span>
+              <div>
+                <strong>Pratinjau Deteksi &amp; Garis Hitung</strong>
+              </div>
+            </div>
+            <div class="lp-artboard-controls">
+              <label class="switch-field" for="lp-toggle-overlay">
+                <input id="lp-toggle-overlay" type="checkbox" checked>
+                <span class="switch" aria-hidden="true"></span>
+                <span>Anotasi &amp; ROI</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="lp-stage">
+            <img src="/static/img/demo-highway-frame.webp" width="1280" height="720" fetchpriority="high" alt="Tangkapan kamera jalan raya dua jalur dengan truk pikap putih dan mobil melintas di lajur kiri yang dipantau">
+            <svg class="lp-overlay" viewBox="0 0 1000 562.5" aria-label="Ilustrasi poligon area pantau ROI, garis hitung, dan kotak pelacakan kendaraan">
+              <polygon class="lp-roi-poly" points="350,78.8 495,78.8 495,551.2 4,551.2 4,281.2"></polygon>
+              <circle class="lp-roi-node" cx="350" cy="78.8" r="4.5"></circle>
+              <circle class="lp-roi-node" cx="495" cy="78.8" r="4.5"></circle>
+              <circle class="lp-roi-node" cx="495" cy="551.2" r="4.5"></circle>
+              <circle class="lp-roi-node" cx="6" cy="551.2" r="4.5"></circle>
+              <circle class="lp-roi-node" cx="6" cy="281.2" r="4.5"></circle>
+
+              <g transform="translate(364, 88)">
+                <rect width="120" height="22" rx="5" fill="#15161a" fill-opacity="0.84" stroke="#ffb020" stroke-width="1"></rect>
+                <text x="8" y="15" fill="#ffd27d" class="lp-svg-tag" font-size="11.5">Area pantau (ROI)</text>
+              </g>
+
+              <line class="lp-count-line" x1="211" y1="182.1" x2="443.5" y2="186.2"></line>
+              <circle class="lp-roi-node" cx="211" cy="182.1" r="5"></circle>
+              <circle class="lp-roi-node" cx="443.5" cy="186.2" r="5"></circle>
+              <g transform="translate(334, 154)">
+                <rect width="110" height="22" rx="5" fill="#1e46c7"></rect>
+                <text x="9" y="15" fill="#ffffff" class="lp-svg-tag" font-size="11.5">Garis hitung ↓</text>
+              </g>
+
+              <rect class="lp-det-box truck-box" x="173.5" y="220.9" width="107.6" height="82.9" rx="3"></rect>
+              <g transform="translate(173.5, 196)">
+                <rect width="128" height="22" rx="5" fill="#ffb020"></rect>
+                <text x="8" y="15" fill="#1d1c1a" class="lp-svg-tag" font-size="12">Truk #6 · Tercatat</text>
+              </g>
+
+              <rect class="lp-det-box" x="231.2" y="144.5" width="43.8" height="31.3" rx="3"></rect>
+              <g transform="translate(216, 119)">
+                <rect width="68" height="21" rx="5" fill="#15161a" fill-opacity="0.88" stroke="#24e093" stroke-width="1.2"></rect>
+                <text x="8" y="14.5" fill="#7bf5c0" class="lp-svg-tag" font-size="11.5">Mobil #5</text>
+              </g>
+
+              <rect class="lp-det-box" x="352" y="107.1" width="22.4" height="16.2" rx="2"></rect>
+              <g transform="translate(310, 83)">
+                <rect width="48" height="19" rx="4" fill="#15161a" fill-opacity="0.85"></rect>
+                <text x="6" y="13.5" fill="#7bf5c0" class="lp-svg-tag" font-size="10.5">#27</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="lp-artboard-foot">
+            <span id="lp-stage-caption">Anotasi aktif · poligon ROI, garis hitung, dan ID ByteTrack ditampilkan</span>
+            <div class="lp-artboard-specs">
+              <span>yolo26n.pt</span>
+              <span>SQLite lokal</span>
+              <span>1280×720</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lp-strip" aria-label="Spesifikasi inti sistem">
+      <div class="lp-container">
+        <ul class="lp-strip-list">
+          <li><i class="lp-strip-dot" aria-hidden="true"></i><span>Deteksi YOLO26n &amp; ByteTrack</span></li>
+          <li><i class="lp-strip-dot" aria-hidden="true"></i><span>Kamera RTSP, USB, &amp; Video Contoh</span></li>
+          <li><i class="lp-strip-dot" aria-hidden="true"></i><span>Sesi Operasional Terpisah dari Demo</span></li>
+          <li><i class="lp-strip-dot" aria-hidden="true"></i><span>Penanda Interval Tidak Terpantau</span></li>
+          <li><i class="lp-strip-dot" aria-hidden="true"></i><span>Dua Layanan systemd Mandiri</span></li>
+          <li><i class="lp-strip-dot" aria-hidden="true"></i><span>Ekspor CSV Siap Audit</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section" id="alur-kerja" aria-labelledby="lp-principles-title">
+    <div class="lp-container">
+      <header class="lp-section-head">
+        <div>
+          <h2 id="lp-principles-title">Dirancang untuk hitungan lalu lintas yang tetap jujur saat diuji di lapangan</h2>
+          <p>Empat aturan pencatatan menjaga angka volume harian tidak tercampur uji coba, gangguan koneksi kamera, ataupun perubahan posisi garis hitung.</p>
+        </div>
+      </header>
+
+      <div class="lp-matrix">
+        <span class="lp-handle tl" aria-hidden="true"></span>
+        <span class="lp-handle tr" aria-hidden="true"></span>
+        <span class="lp-handle bl" aria-hidden="true"></span>
+        <span class="lp-handle br" aria-hidden="true"></span>
+
+        <article class="lp-matrix-cell">
+          <div class="lp-cell-title">
+            <span class="tile-icon blue">{{ icon('settings') }}</span>
+            <h3>Kalibrasi Area &amp; Garis Berversi</h3>
+          </div>
+          <p>Operator menentukan poligon area pantau (3 hingga 12 titik) dan garis hitung dua arah langsung di atas frame kamera. Setiap perubahan geometri otomatis membuka sesi baru sehingga catatan sesi sebelumnya tetap merujuk pada konfigurasi aslinya.</p>
+          <div class="lp-cell-spec">Koordinat ternormalisasi [0..1] · Sesi berversi otomatis</div>
+        </article>
+
+        <article class="lp-matrix-cell">
+          <div class="lp-cell-title">
+            <span class="tile-icon amber">{{ icon('play') }}</span>
+            <h3>Data Operasional Terpisah dari Demo</h3>
+          </div>
+          <p>Video contoh 720p disediakan untuk menguji alur penghitungan kapan saja. Seluruh pemutaran dan putar ulang ditandai sebagai sesi demo sehingga tidak pernah menambah angka lalu lintas operasional di Dashboard.</p>
+          <div class="lp-cell-spec">kind = "live" (kamera) · "demo" (uji coba) · "legacy"</div>
+        </article>
+
+        <article class="lp-matrix-cell">
+          <div class="lp-cell-title">
+            <span class="tile-icon blue">{{ icon('clock') }}</span>
+            <h3>Nol Kendaraan Berbeda dari Kamera Putus</h3>
+          </div>
+          <p>Sistem mencatat rentang waktu saat kamera benar-benar mengirim frame. Jalan lengang tanpa kendaraan ditampilkan sebagai angka nol, sedangkan jeda akibat kamera terputus ditandai tegas sebagai interval tidak terpantau.</p>
+          <div class="lp-cell-spec">Jendela cakupan frame aktif · Rentang hari WIB</div>
+        </article>
+
+        <article class="lp-matrix-cell">
+          <div class="lp-cell-title">
+            <span class="tile-icon amber">{{ icon('download') }}</span>
+            <h3>Konsistensi Grafik, Riwayat, &amp; CSV</h3>
+          </div>
+          <p>Setiap kendaraan disimpan sekali per pasangan sesi dan ID pelacakan. Mengklik batang interval pada grafik Dashboard langsung membuka baris kendaraan yang sama di Riwayat dan menghasilkan berkas CSV dengan filter identik.</p>
+          <div class="lp-cell-spec">UNIQUE(session_id, track_id) · Proteksi formula CSV</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section" id="antarmuka" aria-labelledby="lp-views-title">
+    <div class="lp-container">
+      <header class="lp-section-head">
+        <div>
+          <h2 id="lp-views-title">Tiga ruang kerja ringkas dari kamera hingga tabel kendaraan</h2>
+          <p>Seluruh antarmuka berbahasa Indonesia dan responsif dibuka melalui browser laptop maupun ponsel di jaringan lokal yang sama dengan perangkat.</p>
+        </div>
+      </header>
+
+      <div class="lp-showcases">
+        <article class="lp-showcase">
+          <div class="lp-showcase-copy">
+            <h3>Monitor Langsung &amp; Penyetelan Sumber</h3>
+            <p>Pantau pratinjau video 16:9 hemat bandwidth beserta daftar kendaraan terakhir yang baru melintasi garis hitung, atau ambil tangkapan frame untuk menggeser titik area pantau langsung dari browser.</p>
+            <ul class="lp-check-list">
+              <li>{{ icon('check') }}<span>Sakelar anotasi instan tanpa menghentikan proses deteksi di latar belakang.</span></li>
+              <li>{{ icon('check') }}<span>Kredensial dan alamat RTSP kamera dikelola di server, tidak pernah ditampilkan di kode halaman.</span></li>
+            </ul>
+            <div class="lp-tag-row">
+              <span class="pill">/monitor</span>
+              <span class="pill">/sumber</span>
+              <span class="pill" data-tone="good"><i></i><span>Stream MJPEG</span></span>
+            </div>
+          </div>
+          <div class="lp-showcase-preview" aria-label="Contoh panel kalibrasi koordinat sumber">
+            <div class="lp-specimen">
+              <div class="lp-specimen-bar">
+                <strong>Area penghitungan kamera</strong>
+                <span class="lp-specimen-note">Contoh tata letak /sumber</span>
+              </div>
+              <div class="lp-geo-preview">
+                <svg class="lp-geo-canvas" viewBox="0 0 320 200" aria-hidden="true">
+                  <defs>
+                    <pattern id="lp-grid-dots" width="16" height="16" patternUnits="userSpaceOnUse">
+                      <circle cx="2" cy="2" r="1" fill="#2c303a"></circle>
+                    </pattern>
+                  </defs>
+                  <rect width="320" height="200" fill="url(#lp-grid-dots)"></rect>
+                  <path d="M118 24 L204 24 L268 184 L42 184 Z" fill="#232730" stroke="#3c414f" stroke-width="1"></path>
+                  <line x1="160" y1="24" x2="156" y2="184" stroke="#596073" stroke-width="1.5" stroke-dasharray="5 5"></line>
+                  <polygon points="112,34 208,34 256,174 52,174" fill="rgb(255 176 32 / 18%)" stroke="#ffb020" stroke-width="2"></polygon>
+                  <line x1="78" y1="108" x2="234" y2="112" stroke="#6f9bff" stroke-width="3" stroke-linecap="round"></line>
+                  <circle cx="112" cy="34" r="4.5" fill="#ffb020" stroke="#15161a" stroke-width="1.8"></circle>
+                  <circle cx="208" cy="34" r="4" fill="#fff" stroke="#15161a" stroke-width="1.8"></circle>
+                  <circle cx="256" cy="174" r="4" fill="#fff" stroke="#15161a" stroke-width="1.8"></circle>
+                  <circle cx="52" cy="174" r="4" fill="#fff" stroke="#15161a" stroke-width="1.8"></circle>
+                  <circle cx="78" cy="108" r="4.5" fill="#fff" stroke="#15161a" stroke-width="1.8"></circle>
+                  <circle cx="234" cy="112" r="4.5" fill="#fff" stroke="#15161a" stroke-width="1.8"></circle>
+                </svg>
+                <div class="lp-geo-coords">
+                  <div class="lp-coord-row"><span>Titik ROI 1</span><code>X 0.35 · Y 0.14</code></div>
+                  <div class="lp-coord-row"><span>Titik ROI 2</span><code>X 0.50 · Y 0.14</code></div>
+                  <div class="lp-coord-row"><span>Garis hitung</span><code>0.21,0.32 → 0.44,0.33</code></div>
+                  <div class="lp-coord-row"><span>Arah lintasan</span><code>Arah 1 (Mendekat)</code></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="lp-showcase">
+          <div class="lp-showcase-copy">
+            <h3>Dashboard Volume &amp; Komposisi Kendaraan</h3>
+            <p>Amati perubahan arus per jam atau per hari dalam rentang Hari ini, 7 hari terakhir, atau tanggal pilihan. Batang puncak ditandai kontras dan proporsi empat kelas kendaraan dihitung otomatis.</p>
+            <ul class="lp-check-list">
+              <li>{{ icon('check') }}<span>Arsir khusus untuk jam tanpa cakupan kamera agar laporan tidak menyesatkan.</span></li>
+              <li>{{ icon('check') }}<span>Setiap batang grafik dapat diakses dengan keyboard dan dilengkapi tabel angka ringkas.</span></li>
+            </ul>
+            <div class="lp-tag-row">
+              <span class="pill">/dashboard</span>
+              <span class="pill">Rentang WIB</span>
+              <span class="pill">4 Kelas Kendaraan</span>
+            </div>
+          </div>
+          <div class="lp-showcase-preview" aria-label="Contoh ilustrasi grafik volume dan komposisi kendaraan">
+            <div class="lp-specimen">
+              <div class="lp-specimen-bar">
+                <strong>Volume kendaraan per jam (Contoh ilustrasi)</strong>
+                <span class="chart-key"><span><i></i> Normal</span><span class="key-peak"><i></i> Puncak</span><span class="key-gap"><i></i> Tak terpantau</span></span>
+              </div>
+              <div class="lp-mini-chart">
+                <svg viewBox="0 0 460 138" aria-hidden="true">
+                  <defs>
+                    <pattern id="lp-hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+                      <rect width="6" height="6" fill="#f6f5f2"></rect>
+                      <line x1="0" y1="0" x2="0" y2="6" stroke="#d9d6cf" stroke-width="2.2"></line>
+                    </pattern>
+                  </defs>
+                  <g transform="translate(10, 8)">
+                    <rect x="0" y="54" width="40" height="58" rx="4" fill="#2b59e8"></rect>
+                    <rect x="56" y="34" width="40" height="78" rx="4" fill="#2b59e8"></rect>
+                    <rect x="112" y="10" width="40" height="102" rx="4" fill="#e8620c"></rect>
+                    <rect x="168" y="42" width="40" height="70" rx="4" fill="#2b59e8"></rect>
+                    <rect x="224" y="18" width="40" height="94" rx="4" fill="url(#lp-hatch)" stroke="#d9d6cf"></rect>
+                    <rect x="280" y="48" width="40" height="64" rx="4" fill="#2b59e8"></rect>
+                    <rect x="336" y="28" width="40" height="84" rx="4" fill="#2b59e8"></rect>
+                    <rect x="392" y="64" width="40" height="48" rx="4" fill="#2b59e8"></rect>
+
+                    <text x="20" y="126" text-anchor="middle" class="chart-label">06:00</text>
+                    <text x="76" y="126" text-anchor="middle" class="chart-label">07:00</text>
+                    <text x="132" y="126" text-anchor="middle" class="chart-label">08:00</text>
+                    <text x="188" y="126" text-anchor="middle" class="chart-label">09:00</text>
+                    <text x="244" y="126" text-anchor="middle" class="chart-label">10:00</text>
+                    <text x="300" y="126" text-anchor="middle" class="chart-label">11:00</text>
+                    <text x="356" y="126" text-anchor="middle" class="chart-label">12:00</text>
+                    <text x="412" y="126" text-anchor="middle" class="chart-label">13:00</text>
+                  </g>
+                </svg>
+              </div>
+              <div class="lp-mini-comp">
+                <div class="composition-bar" aria-hidden="true">
+                  <span class="car" style="width:56%"></span>
+                  <span class="motorcycle" style="width:25%"></span>
+                  <span class="truck" style="width:12%"></span>
+                  <span class="bus" style="width:7%"></span>
+                </div>
+                <div class="lp-comp-legend">
+                  <span class="car"><i class="lp-comp-swatch"></i>Mobil 56%</span>
+                  <span class="motorcycle"><i class="lp-comp-swatch"></i>Motor 25%</span>
+                  <span class="truck"><i class="lp-comp-swatch"></i>Truk 12%</span>
+                  <span class="bus"><i class="lp-comp-swatch"></i>Bus 7%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="lp-showcase">
+          <div class="lp-showcase-copy">
+            <h3>Riwayat Per Kendaraan &amp; Unduhan CSV</h3>
+            <p>Telusuri catatan individu berdasarkan rentang tanggal, jenis sesi, jenis kendaraan, atau nomor sesi. Bila bidang kalibrasi jarak diaktifkan, estimasi kecepatan ikut ditampilkan dengan label statusnya.</p>
+            <ul class="lp-check-list">
+              <li>{{ icon('check') }}<span>Unduh berkas CSV UTF-8 yang mengikuti filter aktif di halaman Riwayat.</span></li>
+              <li>{{ icon('check') }}<span>Ringkasan detail sesi mencatat waktu mulai, waktu selesai, durasi terpantau, dan alasan berhenti.</span></li>
+            </ul>
+            <div class="lp-tag-row">
+              <span class="pill">/riwayat</span>
+              <span class="pill">/api/events.csv</span>
+              <span class="pill">Paginasi &amp; Filter</span>
+            </div>
+          </div>
+          <div class="lp-showcase-preview" aria-label="Contoh tabel catatan kendaraan di halaman Riwayat">
+            <div class="lp-specimen lp-events-specimen">
+              <div class="lp-specimen-bar">
+                <strong>Catatan kendaraan (Contoh sintetis)</strong>
+                <span class="lp-specimen-note">traffic-inspector.csv</span>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Waktu (WIB)</th>
+                      <th scope="col">Kendaraan</th>
+                      <th scope="col">ID Lacak</th>
+                      <th scope="col">Kecepatan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>08:14:22 WIB</td>
+                      <td><span class="table-vehicle"><span class="type-mark truck">{{ icon('truck') }}</span><span>Truk</span></span></td>
+                      <td>#6</td>
+                      <td>52,4 km/jam · Estimasi</td>
+                    </tr>
+                    <tr>
+                      <td>08:14:19 WIB</td>
+                      <td><span class="table-vehicle"><span class="type-mark car">{{ icon('car') }}</span><span>Mobil</span></span></td>
+                      <td>#5</td>
+                      <td>61,0 km/jam · Estimasi</td>
+                    </tr>
+                    <tr>
+                      <td>08:13:54 WIB</td>
+                      <td><span class="table-vehicle"><span class="type-mark motorcycle">{{ icon('bike') }}</span><span>Motor</span></span></td>
+                      <td>#4</td>
+                      <td>—</td>
+                    </tr>
+                    <tr>
+                      <td>08:13:31 WIB</td>
+                      <td><span class="table-vehicle"><span class="type-mark bus">{{ icon('bus') }}</span><span>Bus</span></span></td>
+                      <td>#3</td>
+                      <td>48,5 km/jam · Estimasi</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section" id="arsitektur" aria-labelledby="lp-arch-title">
+    <div class="lp-container">
+      <header class="lp-section-head">
+        <div>
+          <h2 id="lp-arch-title">Arsitektur ringan untuk Raspberry Pi 5 di jaringan lokal</h2>
+          <p>Pemrosesan kamera dipisahkan dari peladen web agar pemantauan tetap berjalan stabil walaupun antarmuka web dimuat ulang atau sesi operator berakhir.</p>
+        </div>
+      </header>
+
+      <div class="lp-bento">
+        <article class="lp-bento-box lp-bento-arch">
+          <h3>Dua layanan systemd yang saling terpisah</h3>
+          <p>Proses <strong>worker</strong> membaca stream kamera lewat PyAV, menjalankan YOLO26n serta ByteTrack, menulis hitungan ke SQLite, dan menerbitkan frame pratinjau. Proses <strong>web</strong> menyajikan halaman FastAPI dan membaca SQLite tanpa mengganggu loop deteksi.</p>
+          <div class="lp-arch-diagram" role="img" aria-label="Alur data dari sumber video ke worker systemd, disimpan ke SQLite dan disajikan oleh layanan web FastAPI">
+            <div class="lp-arch-flow">
+              <div class="lp-arch-node">
+                <strong>Sumber Video</strong>
+                <span>RTSP, USB, atau Video Contoh</span>
+              </div>
+              <span class="lp-arch-arrow" aria-hidden="true">{{ icon('arrow-right') }}</span>
+              <div class="lp-arch-node worker">
+                <strong>Worker Pemantauan</strong>
+                <span>PyAV + YOLO26n + ByteTrack &amp; Garis Hitung</span>
+                <code>worker.service</code>
+              </div>
+              <span class="lp-arch-arrow" aria-hidden="true">{{ icon('arrow-right') }}</span>
+              <div class="lp-arch-stack">
+                <div class="lp-arch-node">
+                  <strong>SQLite (traffic.db)</strong>
+                  <span>Sesi, kendaraan, &amp; cakupan</span>
+                </div>
+                <div class="lp-arch-node">
+                  <strong>Web FastAPI (:8000)</strong>
+                  <span>Sesi login, MJPEG, &amp; CSV</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="lp-bento-box lp-bento-security">
+          <h3>Privasi &amp; kendali penuh di perangkat</h3>
+          <p>Tidak ada akun pihak ketiga atau pengiriman frame keluar jaringan lokal.</p>
+          <ul class="lp-security-list">
+            <li>
+              <span class="tile-icon blue">{{ icon('lock') }}</span>
+              <div>
+                <strong>Autentikasi operator lokal</strong>
+                <span>Akun disimpan sebagai hash di <code>.runtime/auth.json</code> dengan cookie sesi <code>HttpOnly</code> dan proteksi CSRF.</span>
+              </div>
+            </li>
+            <li>
+              <span class="tile-icon green">{{ icon('camera') }}</span>
+              <div>
+                <strong>Tanpa rekaman video permanen</strong>
+                <span>Hanya metadata waktu, jenis kendaraan, dan ID lacak yang disimpan ke SQLite sehingga hemat ruang simpan.</span>
+              </div>
+            </li>
+            <li>
+              <span class="tile-icon amber">{{ icon('cpu') }}</span>
+              <div>
+                <strong>Cadangan SQLite saat aktif</strong>
+                <span>Database tetap aman dicadangkan secara konsisten menggunakan perintah <code>sqlite3 .backup</code> tanpa mematikan kamera.</span>
+              </div>
+            </li>
+          </ul>
+        </article>
+
+        <article class="lp-bento-box lp-bento-flow">
+          <h3>Lima langkah dari pemasangan hingga laporan CSV</h3>
+          <ol class="lp-steps">
+            <li>
+              <strong>Siapkan akun</strong>
+              <span>Buat kata sandi operator lokal lewat CLI saat pemasangan perangkat.</span>
+            </li>
+            <li>
+              <strong>Pilih sumber</strong>
+              <span>Aktifkan kamera RTSP/USB atau mulai dari video contoh 720p bawaan.</span>
+            </li>
+            <li>
+              <strong>Atur garis hitung</strong>
+              <span>Sesuaikan poligon ROI dan arah lintasan pada pratinjau frame kamera.</span>
+            </li>
+            <li>
+              <strong>Pantau arus</strong>
+              <span>Amati stream aktif dan kenaikan hitungan sesi melalui halaman Monitor.</span>
+            </li>
+            <li>
+              <strong>Unduh laporan</strong>
+              <span>Tinjau grafik volume WIB di Dashboard lalu ekspor baris kendaraan ke CSV.</span>
+            </li>
+          </ol>
+
+          <div class="lp-cli-bar">
+            <code id="lp-cli-command" data-copy="python -m traffic_inspector.auth --username operator && TRAFFIC_LOCAL_WORKER=1 uvicorn app:app --host 127.0.0.1 --port 8000 --workers 1"><span class="lp-cli-muted"># Mode pengembangan lokal:</span> python -m traffic_inspector.auth --username operator &amp;&amp; TRAFFIC_LOCAL_WORKER=1 uvicorn app:app --host 127.0.0.1 --port 8000 --workers 1</code>
+            <button class="lp-copy-btn" id="lp-copy-cli" type="button">{{ icon('copy') }}<span aria-live="polite">Salin perintah</span></button>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section" id="tanya-jawab" aria-labelledby="lp-faq-title">
+    <div class="lp-container">
+      <div class="lp-faq-grid">
+        <div class="lp-faq-intro">
+          <h2 id="lp-faq-title">Pertanyaan umum seputar operasional perangkat</h2>
+          <p>Ringkasan teknis mengenai sumber kamera, penyimpanan data, pemulihan gangguan, dan status estimasi kecepatan.</p>
+        </div>
+
+        <div class="lp-faq-list">
+          <details class="lp-faq-item" open>
+            <summary>
+              <span>Sumber kamera apa saja yang dapat dihubungkan?</span>
+              <span class="lp-faq-icon" aria-hidden="true">{{ icon('plus') }}</span>
+            </summary>
+            <div class="lp-faq-answer">Traffic Inspector mendukung kamera IP jaringan (RTSP maupun HTTP/HTTPS), webcam USB pada Raspberry Pi (<code>/dev/video0</code>), webcam macOS untuk pengembangan (<code>webcam:0</code>), serta berkas video contoh 720p bawaan. Satu sumber berjalan aktif pada satu waktu.</div>
+          </details>
+
+          <details class="lp-faq-item">
+            <summary>
+              <span>Apakah video kamera direkam permanen atau dikirim ke cloud?</span>
+              <span class="lp-faq-icon" aria-hidden="true">{{ icon('plus') }}</span>
+            </summary>
+            <div class="lp-faq-answer">Tidak. Seluruh analisis video dilakukan di memori lokal perangkat. Aplikasi hanya menyimpan catatan waktu, jenis kendaraan, ID pelacakan, serta rentang waktu terpantau ke berkas SQLite lokal, dan membagikan frame terbaru untuk pratinjau langsung.</div>
+          </details>
+
+          <details class="lp-faq-item">
+            <summary>
+              <span>Apa yang terjadi jika kamera terputus atau layanan web dimulai ulang?</span>
+              <span class="lp-faq-icon" aria-hidden="true">{{ icon('plus') }}</span>
+            </summary>
+            <div class="lp-faq-answer">Pada instalasi Raspberry Pi dengan dua layanan <code>systemd</code>, memulai ulang layanan web tidak menghentikan penghitungan kamera pada worker. Bila sambungan kamera terputus sementara, worker otomatis mencoba menyambung ulang dan menandai jeda tersebut sebagai interval <em>Tidak terpantau</em> di Dashboard.</div>
+          </details>
+
+          <details class="lp-faq-item">
+            <summary>
+              <span>Apakah memutar ulang video contoh akan mengubah angka laporan harian?</span>
+              <span class="lp-faq-icon" aria-hidden="true">{{ icon('plus') }}</span>
+            </summary>
+            <div class="lp-faq-answer">Tidak. Setiap sesi dari video contoh otomatis diberi label jenis data <code>Video contoh</code>, sedangkan Dashboard secara bawaan hanya menghitung sesi <code>Operasional</code> dari kamera nyata. Data video contoh tetap dapat ditinjau terpisah lewat filter.</div>
+          </details>
+
+          <details class="lp-faq-item">
+            <summary>
+              <span>Bagaimana status fitur pengukuran kecepatan kendaraan?</span>
+              <span class="lp-faq-icon" aria-hidden="true">{{ icon('plus') }}</span>
+            </summary>
+            <div class="lp-faq-answer">Hitungan jumlah dan jenis kendaraan adalah metrik utama sistem. Jika empat pasangan titik kalibrasi bidang jalan disiapkan, sistem dapat menghitung kecepatan lintas garis dan menampilkannya dengan label <em>Estimasi</em> hingga dibandingkan terhadap alat ukur referensi di lokasi kamera tetap.</div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-closing" aria-labelledby="lp-closing-title">
+    <div class="lp-container">
+      <div class="lp-closing-banner">
+        <div class="lp-closing-scene" aria-hidden="true"></div>
+        <div class="lp-closing-card">
+          <h2 id="lp-closing-title">Buka panel pemantauan di perangkat ini</h2>
+          <p>Gunakan akun operator yang telah disiapkan di server untuk memeriksa status kamera, mengatur garis hitung, atau mengunduh riwayat kendaraan.</p>
+          <div class="lp-cta-row">
+            {% if logged_in %}
+            <a class="button primary" href="/"><span>Buka Beranda Operator</span>{{ icon('arrow-right') }}</a>
+            <a class="button" href="/dashboard">{{ icon('chart') }}<span>Lihat Dashboard</span></a>
+            {% else %}
+            <a class="button primary" href="/masuk"><span>Masuk ke Pemantauan</span>{{ icon('arrow-right') }}</a>
+            <a class="button" href="#alur-kerja"><span>Tinjau Prinsip Hitung</span></a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <footer class="lp-footer">
+        <div>{{ brand() }}</div>
+        <div class="lp-footer-links">
+          <a href="#alur-kerja">Prinsip Hitung</a>
+          <a href="#antarmuka">Ruang Kerja</a>
+          <a href="#arsitektur">Perangkat</a>
+          <a href="#tanya-jawab">Tanya Jawab</a>
+          {% if logged_in %}
+          <a href="/">Beranda Operator</a>
+          {% else %}
+          <a href="/masuk">Masuk Operator</a>
+          {% endif %}
+        </div>
+        <span>FastAPI · SQLite · YOLO26n · Zona Waktu WIB</span>
+      </footer>
+    </div>
+  </section>
+</main>
+</body>
+</html>
