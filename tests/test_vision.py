@@ -146,3 +146,35 @@ def test_speed_requires_eight_metres_along_road():
     start = (0, (0, 0))
     assert speed_between_crossings(start, (1, (100, 7.99)), 8) is None
     assert speed_between_crossings(start, (1, (0, 8)), 8) == pytest.approx(28.8)
+
+
+def test_decode_frames_retries_when_live_device_is_not_ready():
+    from traffic_inspector.vision import decode_frames
+
+    class Packet:
+        def __init__(self, value): self.value = value
+        def decode(self): return [self.value]
+
+    class Container:
+        def __init__(self): self.calls = 0
+        def demux(self, video):
+            self.calls += 1
+            yield Packet(self.calls)
+            if self.calls == 1:
+                raise BlockingIOError(35, "Resource temporarily unavailable")
+
+    assert list(decode_frames(Container())) == [1, 2]
+
+
+def test_named_webcam_from_config_is_a_live_source(tmp_path, monkeypatch):
+    import json
+    from traffic_inspector import settings as settings_module
+    from traffic_inspector.settings import Settings
+
+    monkeypatch.setattr(settings_module.platform, "system", lambda: "Darwin")
+    config_path = tmp_path / "config.json"
+    config_path.write_text(json.dumps({"camera": {"source": "webcam:0", "name": "Webcam"}}))
+    settings = Settings(config_path=config_path)
+    camera = settings.sources()["camera"]
+    assert (camera.name, camera.input, camera.input_format, camera.live) == ("Webcam", "0:none", "avfoundation", True)
+    assert settings.pipeline_config(camera)["input_format"] == "avfoundation"

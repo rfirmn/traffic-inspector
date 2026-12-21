@@ -98,7 +98,12 @@ function sourceRow(source) {
     pill.append(make('i'), make('span', '', active ? 'Dipilih' : 'Menunggu'));
     row.append(pill);
   }
-  if (!desired || source.demo) {
+  if (desired && !source.demo) {
+    const off = make('button', 'button compact', 'Matikan kamera');
+    off.type = 'button';
+    off.addEventListener('click', () => changeSource('none', off));
+    row.append(off);
+  } else {
     const button = make('button', `button compact${source.demo ? '' : ' primary'}`, source.demo ? 'Coba video contoh' : 'Aktifkan kamera');
     button.type = 'button';
     button.addEventListener('click', () => changeSource(source.id, button));
@@ -120,7 +125,7 @@ function renderSources() {
     row.append(mark, info);
     rows.unshift(row);
   }
-  if (state.desired_source_id && state.desired_source_id !== 'none') {
+  if (state.desired_source_id === 'demo') {
     const row = make('div', 'source-list-row');
     const button = make('button', 'button compact', 'Hentikan sumber');
     button.type = 'button';
@@ -153,7 +158,7 @@ async function changeSource(id, button) {
       return;
     }
     if (await readSources()) {
-      const note = id === 'none' ? 'Permintaan menghentikan pemantauan diterima.' : 'Kamera dipilih. Buka Monitor untuk mengecek sambungan.';
+      const note = id === 'none' ? 'Kamera dimatikan.' : 'Kamera dipilih. Buka Monitor untuk mengecek sambungan.';
       showNotice('source-notice', note, 'good');
     }
   } catch (error) {
