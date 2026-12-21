@@ -254,10 +254,24 @@ def create_app(
         response.delete_cookie(SESSION_COOKIE, secure=request.app.state.secure_cookies, httponly=True, samesite="lax")
         return response
 
+    def render_landing(request: Request, session: Session | None):
+        return templates.TemplateResponse(request, "landing.html", {
+            "title": "Pemantauan Lalu Lintas Lokal",
+            "page": "landing",
+            "logged_in": session is not None,
+            "username": session.username if session else "",
+        })
+
+    @app.get("/tentang")
+    def about(request: Request):
+        return render_landing(request, current_session(request))
+
     def page(request: Request):
         title, name = PAGES[request.url.path]
         session = current_session(request)
         if session is None:
+            if request.url.path == "/":
+                return render_landing(request, None)
             destination = request.url.path + (f"?{request.url.query}" if request.url.query else "")
             return RedirectResponse("/masuk?" + urlencode({"next": destination}), status_code=303)
         return templates.TemplateResponse(request, f"{name}.html", {

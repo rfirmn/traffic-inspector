@@ -131,7 +131,16 @@ def test_operator_pages_and_private_sources(tmp_path):
     pages = {'/': 'Beranda', '/dashboard': 'Dashboard', '/monitor': 'Monitor',
              '/riwayat': 'Riwayat', '/sumber': 'Sumber', '/akun': 'Akun'}
     with TestClient(create_app(settings, local_worker=False)) as client:
+        for public_path in ('/', '/tentang'):
+            landing = client.get(public_path, follow_redirects=False)
+            assert landing.status_code == 200
+            assert 'Hitung arus kendaraan dari satu kamera' in landing.text
+            assert 'href="/masuk"' in landing.text
+            assert 'camera-test-secret' not in landing.text
+            assert landing.headers['cache-control'] == 'no-store'
         for path in pages:
+            if path == '/':
+                continue
             redirect = client.get(path, follow_redirects=False)
             assert redirect.status_code == 303
             assert redirect.headers['location'].startswith('/masuk?next=')
@@ -150,6 +159,12 @@ def test_operator_pages_and_private_sources(tmp_path):
             assert response.status_code == 200 and page in response.text
             assert 'camera-test-secret' not in response.text
             assert response.headers['cache-control'] == 'no-store'
+        about_logged_in = client.get('/tentang')
+        assert about_logged_in.status_code == 200
+        assert 'Buka Beranda' in about_logged_in.text
+        assert 'camera-test-secret' not in about_logged_in.text
+        assert client.get('/static/landing.css').status_code == 200
+        assert client.get('/static/img/demo-highway-frame.webp').status_code == 200
         assert client.get('/static/style.css').status_code == 200
         sources = client.get('/api/sources')
         assert any(source['id'] == 'camera' for source in sources.json()['sources'])

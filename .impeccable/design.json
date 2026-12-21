@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T09:46:00Z",
+  "title": "Design System: Traffic Inspector",
+  "extensions": {
+    "colorMeta": {
+      "window": {
+        "role": "neutral",
+        "displayName": "Warm Stone Window",
+        "canonical": "#f4f3f0",
+        "tonalRamp": ["#242320", "#3f3d39", "#6b675f", "#949087", "#bab6ae", "#d9d6cf", "#ebe9e4", "#f4f3f0"]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Paper Sheet",
+        "canonical": "#ffffff",
+        "tonalRamp": ["#1d1c1a", "#3a3834", "#636059", "#8f8b83", "#bcb8b0", "#e2dfd9", "#f4f3f0", "#ffffff"]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Warm Ink",
+        "canonical": "#1d1c1a",
+        "tonalRamp": ["#141312", "#1d1c1a", "#3f3d39", "#6b675f", "#8f8b82", "#b8b4ab", "#dedbd4", "#f4f3f0"]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Telemetry Cobalt",
+        "canonical": "#2b59e8",
+        "tonalRamp": ["#102366", "#183496", "#1e46c7", "#2b59e8", "#587ef0", "#8ba6f6", "#c5d3fb", "#edf1fd"]
+      },
+      "orange": {
+        "role": "secondary",
+        "displayName": "Peak Signal Orange",
+        "canonical": "#e8620c",
+        "tonalRamp": ["#592303", "#873605", "#b84b08", "#e8620c", "#f0853e", "#f6ad7b", "#fbd3b6", "#fff1e7"]
+      },
+      "good": {
+        "role": "tertiary",
+        "displayName": "Active Stream Emerald",
+        "canonical": "#1d7f48",
+        "tonalRamp": ["#0b361e", "#12522e", "#17693b", "#1d7f48", "#3ea168", "#74c295", "#b6e1c7", "#e8f5ed"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display Headline", "purpose": "Primary hero thesis on the public landing surface." },
+      "headline": { "displayName": "Section & Page Headline", "purpose": "Section headings and workspace page titles." },
+      "title": { "displayName": "Panel & Module Title", "purpose": "Card headers, showcase titles, and matrix cells." },
+      "body": { "displayName": "Operational Body", "purpose": "Explanatory copy, table data, and controls." },
+      "mono": { "displayName": "Technical Monospace", "purpose": "Normalized coordinates, CLI commands, and service identifiers." }
+    },
+    "shadows": [
+      { "name": "shadow-card", "value": "0 1px 2px rgb(28 25 20 / 4%)", "purpose": "Subtle contact shadow under white panels." },
+      { "name": "shadow-window", "value": "0 1px 1px rgb(20 30 60 / 6%), 0 12px 40px -12px rgb(20 30 60 / 35%)", "purpose": "Floating workspace window and login card over the highway backdrop." }
+    ],
+    "motion": [
+      { "name": "ease-control", "value": "140ms ease", "purpose": "Background, border, and text transitions on buttons and links." },
+      { "name": "ease-overlay-reveal", "value": "260ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Clip-path and blur reveal when toggling camera ROI and ByteTrack annotations." }
+    ],
+    "breakpoints": [
+      { "name": "desktop-compact", "value": "1180px" },
+      { "name": "tablet", "value": "980px" },
+      { "name": "mobile", "value": "720px" },
+      { "name": "mobile-small", "value": "420px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Action Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast warm ink CTA button used for primary navigation and form submission.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\"><span>Masuk ke Pemantauan</span><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.5 12h15m-6-6 6 6-6 6\"/></svg></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 7px 14px; border-radius: 9px; border: 1px solid #1d1c1a; background: #1d1c1a; color: #ffffff; font-size: 13.5px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.1); transition: background-color 140ms ease; } .ds-btn-primary:hover { background: #000000; border-color: #000000; } .ds-btn-primary:focus-visible { outline: 2px solid #2b59e8; outline-offset: 2px; } .ds-btn-primary:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Secondary Surface Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Bordered stone-and-paper secondary action control.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Lihat Ruang Kerja</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 7px 14px; border-radius: 9px; border: 1px solid #d9d6cf; background: #ffffff; color: #1d1c1a; font-size: 13.5px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 0 rgba(28,25,20,0.04); transition: background-color 140ms ease, border-color 140ms ease; } .ds-btn-secondary:hover { background: #f9f8f6; border-color: #cbc7bf; } .ds-btn-secondary:focus-visible { outline: 2px solid #2b59e8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Live Status Pill",
+      "kind": "chip",
+      "refersTo": "pill-good",
+      "description": "Compact status indicator showing live local device or camera health.",
+      "html": "<span class=\"ds-pill-good\"><i></i><span>Raspberry Pi 5 · Lokal</span></span>",
+      "css": ".ds-pill-good { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 3px 9px; border-radius: 7px; background: #e8f5ed; color: #1d7f48; font-size: 12px; font-weight: 600; } .ds-pill-good i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px rgba(29,127,72,0.18); }"
+    },
+    {
+      "name": "Filter & Login Input",
+      "kind": "input",
+      "refersTo": "panel",
+      "description": "Standard form field for dates, credentials, and normalized ROI coordinates.",
+      "html": "<label class=\"ds-field\"><span>Nama pengguna</span><input type=\"text\" value=\"operator\" /></label>",
+      "css": ".ds-field { display: grid; gap: 6px; font-size: 12.5px; font-weight: 600; color: #3f3d39; } .ds-field input { min-height: 40px; padding: 7px 11px; border: 1px solid #d9d6cf; border-radius: 9px; background: #ffffff; color: #1d1c1a; font-size: 13.5px; } .ds-field input:hover { border-color: #c6c2b9; } .ds-field input:focus-visible { outline: 0; border-color: #2b59e8; box-shadow: 0 0 0 3px rgba(43,89,232,0.18); }"
+    },
+    {
+      "name": "Corner-Handled Drafting Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Signature container with 1px warm border and cobalt corner calibration vertices.",
+      "html": "<div class=\"ds-draft-card\"><span class=\"ds-h tl\"></span><span class=\"ds-h tr\"></span><span class=\"ds-h bl\"></span><span class=\"ds-h br\"></span><strong>Kalibrasi Area &amp; Garis Berversi</strong><p>Koordinat ternormalisasi [0..1] disimpan per sesi.</p></div>",
+      "css": ".ds-draft-card { position: relative; padding: 20px; background: #ffffff; border: 1px solid #d9d6cf; border-radius: 14px; color: #1d1c1a; display: grid; gap: 6px; } .ds-draft-card strong { font-size: 15px; font-weight: 680; } .ds-draft-card p { margin: 0; font-size: 13.5px; color: #6b675f; } .ds-h { position: absolute; width: 8px; height: 8px; background: #ffffff; border: 1.75px solid #2b59e8; border-radius: 2px; } .ds-h.tl { top: -4px; left: -4px; } .ds-h.tr { top: -4px; right: -4px; } .ds-h.bl { bottom: -4px; left: -4px; } .ds-h.br { bottom: -4px; right: -4px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Daylight Calibration Desk",
+    "overview": "Traffic Inspector treats traffic vision software as an honest physical instrument rather than a dark-mode surveillance movie wall or a glossy cloud SaaS dashboard. Operators and field technicians inspect camera feeds on laptops and phones in bright offices or roadside LAN setups; the interface responds with warm stone paper grounds, high-contrast ink typography, crisp 1px architectural seams, and unmistakable semantic colors reserved strictly for data, camera status, and calibration geometry.",
+    "keyCharacteristics": [
+      "Daylight-first warm stone surfaces paired with dark #15161a camera stages so video feeds and vector ROI lines command immediate focus.",
+      "Drafting-table geometry cues—1px hairline seams, normalized [0..1] coordinate badges, and corner handle squares echoing polygon calibration points.",
+      "Strict semantic separation between normal traffic volume (cobalt blue), peak intervals and ROI geometry (orange/amber), healthy active streams (emerald green), and unobserved intervals (diagonal stone hatching).",
+      "Self-hosted variable Plus Jakarta Sans with tabular-nums across every count, timestamp, coordinate, and table column."
+    ],
+    "rules": [
+      { "name": "The Data-Reserved Color Rule", "body": "Saturated hues appear only when encoding vehicle class, peak/coverage state, camera health, or calibration geometry—never as decorative card washes or gradient headlines.", "section": "colors" },
+      { "name": "The Unobserved Hatch Rule", "body": "Missing camera coverage is rendered as a diagonal stone hatch pattern rather than empty white space or a zero-height bar, making 0 vehicles observed visually distinct from camera disconnected.", "section": "colors" },
+      { "name": "The Self-Supporting Heading Rule", "body": "Section and hero headings speak directly without uppercase kicker or eyebrow labels stacked above them.", "section": "typography" }
+    ],
+    "dos": [
+      "Do use font-variant-numeric: tabular-nums on every count, percentage, clock, coordinate, and table cell.",
+      "Do pair dark #15161a frames exclusively with camera feeds, geometry calibration canvases, and CLI blocks so visual hierarchy stays anchored.",
+      "Do separate adjacent items inside a panel using 1px solid or 1px dashed stone hairlines (#e8e6e1) instead of wrapping sub-items in nested cards.",
+      "Do reuse the shared 1.75px stroke SVG icon sprite (/static/icons.svg) at 15px–18px optical sizes."
+    ],
+    "donts": [
+      "Don't place uppercase kicker or eyebrow labels above <h1>, <h2>, or <h3> headings.",
+      "Don't apply gradient text, zero-blur neobrutalist block shadows, or thick colored border-left stripes to panels or alerts.",
+      "Don't use --faint (#a8a49b) for readable text or labels; use --muted (#6b675f) or darker to maintain >=4.5:1 contrast on light stone and white surfaces.",
+      "Don't animate <img> elements on hover or fabricate unverified traffic accuracy claims, cloud SLAs, or synthetic customer quotes."
+    ]
+  }
+}
