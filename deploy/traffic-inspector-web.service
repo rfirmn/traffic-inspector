@@ -11,8 +11,11 @@ Environment=PYTHONDONTWRITEBYTECODE=1
 EnvironmentFile=/etc/traffic-inspector/traffic-inspector.env
 StateDirectory=traffic-inspector
 StateDirectoryMode=0750
+RuntimeDirectory=traffic-inspector
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
 UMask=0077
-ExecStart=/opt/traffic-inspector/.venv/bin/uvicorn app:app --workers 1
+ExecStart=/opt/traffic-inspector/.venv/bin/python -m uvicorn app:app --workers 1
 Restart=on-failure
 RestartSec=3s
 PrivateTmp=yes

@@ -4,7 +4,7 @@ Traffic Inspector menjalankan pemantauan satu kamera, penyimpanan SQLite, dan an
 
 ## Menjalankan di komputer pengembangan
 
-Gunakan Python 3.12 atau lebih baru. Dari direktori proyek, buat lingkungan Python, pasang dependensi, dan siapkan akun operator.
+Gunakan Python 3.11 atau lebih baru. Dari direktori proyek, buat lingkungan Python, pasang dependensi, dan siapkan akun operator.
 
 ```sh
 python3 -m venv .venv
@@ -14,9 +14,36 @@ python -m traffic_inspector.auth --username operator
 TRAFFIC_LOCAL_WORKER=1 uvicorn app:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Buka [Traffic Inspector lokal](http://127.0.0.1:8000), masuk dengan kata sandi yang baru dibuat, lalu pilih **Sumber → Aktifkan** pada kartu **Video contoh**. Monitor akan menampilkan video dan hitungan sesi. Model YOLO26n mungkin diunduh saat pertama kali sumber dinyalakan. Jika bobot sudah tersedia, atur `TRAFFIC_MODEL` ke lokasi berkas atau direktori model ekspor yang sesuai.
+Buka [Traffic Inspector lokal](http://127.0.0.1:8000), masuk dengan kata sandi yang baru dibuat, lalu pilih **Sumber → Aktifkan** pada kartu **Video contoh**. Monitor akan menampilkan video dan hitungan sesi.
 
 Akun disimpan sebagai hash di `.runtime/auth.json`. Untuk mengganti kata sandi, hentikan web, jalankan kembali perintah akun dengan `--replace`, lalu hidupkan web kembali. Web memakai satu proses dan menyimpan sesi login sementara dalam memori.
+
+## Model deteksi
+
+Letakkan **satu** model YOLO di folder `models/`, dengan nama bebas. Aplikasi memakainya tanpa perubahan kode atau `config.json`. Bobot tidak ikut di Git, jadi folder ini kosong setelah `git clone`.
+
+| Bentuk | Contoh | Catatan |
+| --- | --- | --- |
+| Bobot PyTorch | `models/yolo26n.pt` | Praktis untuk pengembangan |
+| Ekspor NCNN | `models/yolo26n_ncnn_model/` | Disarankan untuk CPU Raspberry Pi |
+
+Untuk mengganti model, hapus yang lama dan salin yang baru. Di Pi, jalankan lagi `sudo ./deploy/install.sh`; di komputer pengembangan, mulai ulang aplikasi. Jika folder kosong atau berisi lebih dari satu model, Monitor menampilkan pesan kesalahan. Kelas dicocokkan berdasarkan nama (`car`/`mobil`, `motorcycle`/`motorbike`/`motor`, `bus`, `truck`/`truk`), sehingga model hasil pelatihan sendiri dapat dipakai walaupun nomor kelasnya berbeda.
+
+### Ukuran model dan kecepatan
+
+Deteksi hanya berjalan pada potongan gambar di sekitar area pengamatan, jadi area yang lebih kecil berarti analisis lebih cepat. Buat ekspor NCNN di komputer pengembangan dengan ukuran yang sesuai, lalu salin foldernya ke `models/`:
+
+```sh
+# Area pengamatan sekitar setengah gambar 720p atau kurang
+yolo export model=yolo26n.pt format=ncnn imgsz=320 half=True
+
+# Area pengamatan hampir seluruh gambar 16:9 (tinggi,lebar)
+yolo export model=yolo26n.pt format=ncnn imgsz=384,640 half=True
+```
+
+Untuk ukuran lain, lihat **Area deteksi** di Monitor → **Detail teknis**. Pada video 720p, bagi dua lebar dan tingginya, lalu bulatkan ke kelipatan 32. Input yang jauh lebih kecil dari itu lebih cepat, tetapi kendaraan kecil bisa terlewat.
+
+**Kecepatan analisis** di tempat yang sama menunjukkan FPS sebenarnya dibandingkan FPS kamera. Targetkan 25–30 FPS dan minimal 15 FPS yang stabil. Monitor memberi peringatan di bawah 10 FPS.
 
 ## Memilih sumber
 
@@ -36,33 +63,38 @@ Video contoh 720p berasal dari [repositori rust-road-traffic](https://github.com
 
 ## Pemasangan Raspberry Pi 5
 
-Jalankan web dan worker sebagai dua layanan `systemd` pada Raspberry Pi OS Lite 64-bit. Worker membaca kamera, menjalankan deteksi dan pelacakan, serta menerbitkan preview. Web membaca status dan SQLite. Restart web mengakhiri sesi login saat itu, sementara pemantauan bisa terus berjalan.
+Jalankan web dan worker sebagai dua layanan `systemd` pada Raspberry Pi OS Lite 64-bit (Bookworm atau Trixie). Worker membaca kamera, menjalankan deteksi dan pelacakan, serta menerbitkan preview. Web membaca status dan SQLite. Restart web mengakhiri sesi login saat itu, sementara pemantauan bisa terus berjalan.
 
-Unit contoh memakai `/opt/traffic-inspector` sebagai direktori aplikasi dan `/var/lib/traffic-inspector` sebagai direktori data. Jalankan dari direktori proyek pada Pi.
-
-```sh
-sudo apt install python3-venv libgl1 libglib2.0-0t64 sqlite3
-sudo useradd --system --user-group --home-dir /var/lib/traffic-inspector --shell /usr/sbin/nologin traffic-inspector
-sudo install -d /opt/traffic-inspector /etc/traffic-inspector
-sudo install -d -o traffic-inspector -g traffic-inspector -m 0750 /var/lib/traffic-inspector
-sudo cp -r app.py requirements.txt config.json traffic_inspector data /opt/traffic-inspector/
-sudo python3 -m venv /opt/traffic-inspector/.venv
-sudo /opt/traffic-inspector/.venv/bin/python -m pip install -r /opt/traffic-inspector/requirements.txt
-sudo install -m 0600 deploy/traffic-inspector.env.example /etc/traffic-inspector/traffic-inspector.env
-sudo install -m 0644 deploy/*.service /etc/systemd/system/
-sudo -u traffic-inspector env PYTHONPATH=/opt/traffic-inspector /opt/traffic-inspector/.venv/bin/python \
-  -m traffic_inspector.auth --file /var/lib/traffic-inspector/auth.json --username operator
-```
-
-Ubah `TRAFFIC_SOURCE` di `/etc/traffic-inspector/traffic-inspector.env` agar menunjuk ke kamera pada Pi. Default web mendengarkan `127.0.0.1:8000`. Untuk penggunaan rutin dari laptop atau ponsel, letakkan reverse proxy HTTPS di jaringan lokal dan setel `TRAFFIC_SECURE_COOKIES=1`. Untuk uji singkat di LAN terisolasi, `UVICORN_HOST` bisa diisi alamat IP LAN Pi dan cookie Secure dibiarkan nonaktif agar akses HTTP bekerja. Batasi akses perangkat ke jaringan yang dikehendaki.
+Letakkan satu model di `models/`, lalu jalankan dari direktori proyek pada Pi:
 
 ```sh
-sudo systemctl daemon-reload
-sudo systemctl enable --now traffic-inspector-worker.service traffic-inspector-web.service
-sudo systemctl status traffic-inspector-worker.service traffic-inspector-web.service
+sudo ./deploy/install.sh
 ```
 
-Jalankan `journalctl -u traffic-inspector-worker.service -u traffic-inspector-web.service` untuk melihat log. Setelah mengubah sumber dari environment, mulai ulang worker. Mulai ulang web juga jika daftar sumber atau pengaturan akses berubah. Mode `TRAFFIC_LOCAL_WORKER=1` khusus untuk perintah pengembangan satu proses di atas.
+Skrip menanyakan kamera, akses jaringan lokal, dan kata sandi akun `operator`, kemudian memasang dan menjalankan kedua layanan. YOLO yang sudah terpasang di Python sistem dipakai langsung. Jika YOLO berada di venv atau folder pengguna yang menjalankan `sudo`, dengan versi Python yang sama, paketnya disalin karena layanan tidak dapat membaca folder pengguna. YOLO hanya diunduh jika tidak ditemukan. Paket lain yang belum ada tetap memerlukan internet.
+
+Jalankan **perintah yang sama** untuk:
+
+- **Memperbarui aplikasi**, setelah `git pull`.
+- **Mengganti model**, setelah menukar isi `models/`. Jika `models/` kosong, model yang sudah terpasang dipertahankan.
+
+Akun, pengaturan kamera, database, dan `config.json` yang sudah terpasang tidak ditimpa. Pemantauan berhenti sebentar dan sesi login berakhir setiap kali skrip dijalankan.
+
+| Lokasi | Isi |
+| --- | --- |
+| `/opt/traffic-inspector` | Aplikasi, model, dan `config.json` |
+| `/var/lib/traffic-inspector` | Database dan akun |
+| `/etc/traffic-inspector/traffic-inspector.env` | Kamera, alamat web, dan pengaturan lain |
+
+Default web mendengarkan `127.0.0.1:8000`. Untuk penggunaan rutin dari laptop atau ponsel, letakkan reverse proxy HTTPS di jaringan lokal dan setel `TRAFFIC_SECURE_COOKIES=1`. Untuk uji di LAN tepercaya, `UVICORN_HOST=0.0.0.0` membuka akses HTTP dan cookie Secure dibiarkan nonaktif. Batasi akses perangkat ke jaringan yang dikehendaki.
+
+Setelah mengubah berkas environment, mulai ulang kedua layanan:
+
+```sh
+sudo systemctl restart traffic-inspector-worker.service traffic-inspector-web.service
+```
+
+Jalankan `journalctl -u traffic-inspector-worker.service -u traffic-inspector-web.service` untuk melihat log. Mode `TRAFFIC_LOCAL_WORKER=1` khusus untuk perintah pengembangan satu proses di atas.
 
 ### Database dan cadangan
 

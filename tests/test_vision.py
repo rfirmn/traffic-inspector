@@ -96,7 +96,7 @@ def test_sample_marking_cycle_is_twelve_metres(monkeypatch):
     near = world_point((178 / 1280, 394 / 720), matrix)
     far = world_point((342 / 1280, 287 / 720), matrix)
     assert far[1] - near[1] == pytest.approx(3 + 9, abs=0.5)
-    assert config['frame_step'] == 2
+    assert config['frame_step'] == 1
 
 
 def test_sample_measurement_spans_at_least_two_thirds_of_marking_cycle(monkeypatch):

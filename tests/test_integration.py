@@ -82,6 +82,7 @@ def test_local_video_pipeline_and_api(tmp_path, monkeypatch):
         def tolist(self): return self.value
 
     class Model:
+        names = {0: 'person', 2: 'car'}
         def __init__(self, name): self.n = 0
         def track(self, frame, **kwargs):
             self.n += 1
@@ -90,6 +91,8 @@ def test_local_video_pipeline_and_api(tmp_path, monkeypatch):
                                                           id=Tensor([1]), cls=Tensor([2])))]
 
     monkeypatch.setitem(sys.modules, 'ultralytics', SimpleNamespace(YOLO=Model))
+    (tmp_path / 'models').mkdir()
+    (tmp_path / 'models' / 'custom.pt').touch()
     settings = settings_for(tmp_path, demo_input=str(path))
     prior_store = Store(settings.database_path)
     interrupted_session = prior_store.start_session('live', 'camera', 'Kamera uji')
@@ -258,6 +261,7 @@ def test_speed_updates_event_after_crossing(tmp_path, monkeypatch, bottom, expec
         def tolist(self): return self.value
 
     class Model:
+        names = {0: 'person', 2: 'car'}
         def __init__(self, name): self.n = 0
         def track(self, frame, **kwargs):
             self.n += 1

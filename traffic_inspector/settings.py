@@ -117,9 +117,7 @@ class Settings:
         config["source"] = source.input
         config["input_format"] = source.input_format
         config["model"] = self.model or config["model"]
-        model_path = self.path_for(str(config["model"]))
-        if model_path.exists():
-            config["model"] = str(model_path)
+        config["model"] = str(self.path_for(str(config["model"])))
         calibration = config.get("calibration")
         if source.demo and calibration and calibration.get("source"):
             config["calibration"] = {**calibration, "source": str(self.path_for(calibration["source"]))}

@@ -1,6 +1,5 @@
 {
   "source": "data/traffic-highway.mp4",
-  "model": "yolo26n.pt",
   "confidence": 0.15,
   "image_size": 640,
   "roi": [
@@ -115,5 +114,5 @@
       0.40486249999999996
     ]
   ],
-  "frame_step": 2
+  "frame_step": 1
 }
