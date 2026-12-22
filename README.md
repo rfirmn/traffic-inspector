@@ -51,7 +51,7 @@ Atur sumber yang tersedia saat memulai worker. Pengaturan di web memilih sumber 
 
 | Sumber | Pengaturan worker |
 | --- | --- |
-| Webcam USB pada Raspberry Pi | `TRAFFIC_SOURCE=/dev/video0` |
+| Webcam USB pada Raspberry Pi | `TRAFFIC_SOURCE=/dev/video0`. Aplikasi meminta MJPEG 1280×720 30 FPS, lalu 640×480, lalu mode bawaan webcam. |
 | Webcam di macOS untuk pengembangan | `TRAFFIC_SOURCE=webcam:0`, dengan izin akses kamera untuk terminal |
 | IP camera | `TRAFFIC_SOURCE` berisi URL RTSP atau HTTP(S) dari kamera |
 | Video demo bawaan | Tersedia di halaman Sumber. Pilih **Putar ulang** sesudah sesi selesai. |

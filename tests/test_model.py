@@ -10,7 +10,7 @@ from traffic_inspector.settings import Source
 from traffic_inspector.store import Store
 from traffic_inspector.vision import (
     DEFAULT_CONFIG, ModelError, Pipeline, RateMeter, detection_area, exported_size, find_model, flexible_size,
-    vehicle_labels,
+    open_source, vehicle_labels,
 )
 
 
@@ -88,3 +88,28 @@ def test_pipeline_detects_in_roi_and_counts_in_frame_coordinates(tmp_path, monke
     assert store.events(kind='demo')['total'] == 1
     assert pipeline.status()['detection_area'] == [110, 65]
     assert pipeline.latest_preview[0].startswith(b'\xff\xd8')
+
+
+def test_webcam_asks_for_mjpeg_and_falls_back():
+    calls = []
+
+    def fake_av(rejected):
+        def open(source, **kwargs):
+            calls.append(kwargs['options'])
+            if len(calls) <= rejected:
+                raise OSError('unsupported')
+            context = SimpleNamespace(name='mjpeg', width=1280, height=720)
+            return SimpleNamespace(streams=SimpleNamespace(video=[SimpleNamespace(codec_context=context, average_rate=30)]))
+        return SimpleNamespace(open=open)
+
+    open_source(fake_av(0), '/dev/video0', 'v4l2')
+    assert calls == [{'input_format': 'mjpeg', 'video_size': '1280x720', 'framerate': '30'}]
+    calls.clear()
+    open_source(fake_av(2), '/dev/video0', 'v4l2')
+    assert calls[-1] == {}
+    with pytest.raises(OSError):
+        calls.clear()
+        open_source(fake_av(3), '/dev/video0', 'v4l2')
+    calls.clear()
+    open_source(fake_av(0), 'rtsp://camera.invalid/live')
+    assert calls == [{'rtsp_transport': 'tcp'}]
