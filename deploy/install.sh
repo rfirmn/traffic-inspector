@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install or update Traffic Inspector on a Raspberry Pi 5: sudo ./deploy/install.sh
+# Install or update Traffic Inspector on a Raspberry Pi 5: sudo ./deploy/install.sh [YOLO_VENV]
+# YOLO must already be installed; it is used where it is, never copied or changed.
 # Safe to run again: the account, camera settings, database, and calibration are kept.
 set -Eeuo pipefail
 umask 022
@@ -14,6 +15,7 @@ ACCOUNT=traffic-inspector
 UNITS=(traffic-inspector-worker.service traffic-inspector-web.service)
 VENV=$APP/.venv
 PY=$VENV/bin/python
+YOLO_ENV=${1:-}
 export PYTHONDONTWRITEBYTECODE=1
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -24,6 +26,7 @@ REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 [[ $EUID -eq 0 ]] || die "Jalankan dengan sudo: sudo ./deploy/install.sh"
 [[ $(uname -sm) == "Linux aarch64" ]] || die "Skrip ini untuk Raspberry Pi OS 64-bit."
 [[ $REPO != "$APP" ]] || die "Jalankan dari folder proyek, bukan dari $APP."
+if [[ -n $YOLO_ENV ]]; then YOLO_ENV=$(cd "$YOLO_ENV" && pwd) || die "Folder venv $1 tidak ditemukan."; fi
 cd "$REPO"
 
 step "Memeriksa Python dan model"
@@ -48,7 +51,7 @@ else
 fi
 
 step "Memeriksa paket sistem"
-packages=(python3-venv libgl1 libglib2.0-0 sqlite3)
+packages=(acl python3-venv libgl1 libglib2.0-0 sqlite3)
 apt-get install -y "${packages[@]}" || { apt-get update && apt-get install -y "${packages[@]}"; }
 
 step "Menyiapkan akun layanan dan folder"
@@ -88,36 +91,58 @@ if [[ ! -f $AUTH_FILE ]]; then
 fi
 chown "$ACCOUNT:$ACCOUNT" "$AUTH_FILE"
 
-step "Menyiapkan Python dan YOLO"
-[[ -x $PY ]] || python3 -m venv --system-site-packages "$VENV"
-has_yolo() { (cd / && "$PY" -c 'import torch, torchvision, ultralytics') >/dev/null 2>&1; }
-if ! has_yolo; then
-  # The service cannot read home folders, so reuse a user's YOLO by copying it.
-  version=$("$PY" -c 'import sys; print("python%d.%d" % sys.version_info[:2])')
+stop_services() {
+  local unit
+  for unit in "${UNITS[@]}"; do
+    if systemctl is-active --quiet "$unit"; then systemctl stop "$unit"; fi
+  done
+}
+
+step "Memeriksa YOLO"
+version=$(python3 -c 'import sys; print("python%d.%d" % sys.version_info[:2])')
+# This file adds the YOLO folder to the app's own Python path.
+link=$VENV/lib/$version/site-packages/traffic-inspector-yolo.pth
+has_yolo() { [[ -d $1/torch && -d $1/torchvision && -d $1/ultralytics ]]; }
+site=""
+if [[ -n $YOLO_ENV ]]; then
+  site=$YOLO_ENV/lib/$version/site-packages
+  has_yolo "$site" || die "YOLO untuk $version tidak ada di $YOLO_ENV."
+elif [[ -f $link ]] && has_yolo "$(cat "$link")"; then
+  site=$(cat "$link")
+elif ! (cd / && python3 -c 'import torch, torchvision, ultralytics') >/dev/null 2>&1; then
   user_home=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)
   while IFS= read -r found; do
-    site=$(dirname "$found")
-    [[ -d $site/torch ]] || continue
-    echo "Memakai ulang YOLO dari $site"
-    cp -R "$site/." "$VENV/lib/$version/site-packages/"
-    break
+    if has_yolo "$(dirname "$found")"; then site=$(dirname "$found"); break; fi
   done < <(find "$user_home" -maxdepth 8 -type d -path "*/$version/site-packages/ultralytics" 2>/dev/null)
+  [[ -n $site ]] || die "YOLO untuk $version tidak ditemukan di $user_home. Sebutkan venv-nya: sudo ./deploy/install.sh /lokasi/venv"
 fi
-if has_yolo; then
-  echo "YOLO sudah tersedia, tidak diunduh ulang."
-else
-  # PyPI's ARM64 torch pulls in gigabytes of CUDA libraries; this index does not.
-  "$PY" -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+echo "YOLO dipakai dari: ${site:-Python sistem}"
+
+step "Menyiapkan paket aplikasi"
+if [[ ! -f $link ]]; then
+  # Also clears copies of YOLO left by earlier versions of this script.
+  stop_services
+  python3 -m venv --clear --system-site-packages "$VENV"
 fi
+printf '%s\n' "$site" >"$link"
+# Let the service account pass through private folders on the way to YOLO, without listing them.
+if [[ -n $site ]]; then
+  folder=""
+  IFS=/ read -ra parts <<<"${site#/}"
+  for part in "${parts[@]}"; do
+    folder+=/$part
+    runuser -u "$ACCOUNT" -- test -x "$folder" || setfacl -m "u:$ACCOUNT:x" "$folder"
+  done
+fi
+# Installs only what is missing, into the app's own environment.
 "$PY" -m pip install -r requirements.txt
 chmod -R a+rX "$VENV"
 (cd / && runuser -u "$ACCOUNT" -- env YOLO_CONFIG_DIR="$DATA/ultralytics" YOLO_OFFLINE=1 YOLO_AUTOINSTALL=0 \
-  "$PY" -c 'import av, cv2, lap, ncnn, torch, torchvision, ultralytics, uvicorn; print("YOLO", ultralytics.__version__, "siap")')
+  "$PY" -c 'import av, cv2, lap, ncnn, torch, torchvision, ultralytics, uvicorn; print("YOLO", ultralytics.__version__, "siap")') ||
+  die "Layanan tidak dapat memakai YOLO dari ${site:-Python sistem}."
 
 step "Memasang aplikasi"
-for unit in "${UNITS[@]}"; do
-  if systemctl is-active --quiet "$unit"; then systemctl stop "$unit"; fi
-done
+stop_services
 rm -rf "$APP/traffic_inspector" "$APP/data"
 cp -R app.py requirements.txt traffic_inspector data "$APP/"
 if [[ ! -f $APP/config.json ]]; then
