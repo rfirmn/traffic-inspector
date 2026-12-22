@@ -1,9 +1,11 @@
 import {
-  $, SOURCE_TYPES, api, clock, dateKey, integer, make, pathWithQuery, setPill, setText, showNotice,
+  $, SOURCE_TYPES, api, clock, dateKey, decimal, integer, make, pathWithQuery, setPill, setText, showNotice,
   statusDisplay, vehicleCell,
 } from './common.js';
 
 const video = $('camera-image');
+// In tests on the sample highway video, counts collapsed below about 10 analysed frames per second.
+const LOW_FPS = 10;
 let status;
 let mediaKey = '';
 let retries;
@@ -89,6 +91,9 @@ export function renderMonitor(data) {
   setText('session-total', Number.isFinite(data?.session?.total) ? integer.format(data.session.total) : '—');
   setText('monitor-frame-at', data?.frame_at ? `Frame terakhir · ${clock(data.frame_at)} WIB` : 'Frame terakhir · —');
   setText('technical-model', { loading: 'Memuat', error: 'Gagal dimuat' }[data?.model] || data?.model || '—');
+  const fps = data?.analysis_fps;
+  setText('technical-fps', !Number.isFinite(fps) ? '—' : `${decimal.format(fps)} FPS${Number.isFinite(data.source_fps) ? ` dari ${decimal.format(data.source_fps)} FPS kamera` : ''}`);
+  setText('technical-area', !data?.detection_area ? '—' : `${data.detection_area.join(' × ')} px${data.model_input ? ` → model ${data.model_input.join(' × ')}` : ''}`);
   setText('technical-calibration', { valid: 'Terukur', active: 'Terukur', estimated: 'Asumsi', missing: 'Belum dikalibrasi' }[data?.calibration] || '—');
   setText('technical-timestamp', { valid: 'Valid', invalid: 'Tidak valid', unavailable: 'Belum tersedia' }[data?.timestamp] || '—');
   setText('technical-storage', data?.database === 'error' ? 'Terganggu' : data?.worker_online ? 'Tersedia' : '—');
@@ -102,6 +107,8 @@ export function renderMonitor(data) {
   });
   if (!data || data.pipeline === 'error' || data.database === 'error') {
     showNotice('monitor-notice', !data ? display.text : data.error || 'Penyimpanan data sedang terganggu.');
+  } else if (data.pipeline === 'running' && Number.isFinite(fps) && fps < LOW_FPS) {
+    showNotice('monitor-notice', `Analisis hanya ${decimal.format(fps)} FPS. Kendaraan yang melaju cepat bisa tidak terhitung.`, 'warn');
   } else {
     showNotice('monitor-notice', '');
   }

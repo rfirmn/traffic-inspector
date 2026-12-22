@@ -1,18 +1,21 @@
 """Single-source video analysis pipeline."""
 import json
+import logging
 import math
 import os
 import queue
 import threading
 import time
 from collections import Counter, deque
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
+LOGGER = logging.getLogger(__name__)
 DEFAULT_SOURCE = "data/traffic-highway.mp4"
 DEFAULT_CONFIG = {
     "source": DEFAULT_SOURCE,
-    "model": "yolo26n.pt",
+    "model": "models",
     "confidence": 0.25,
     "image_size": 640,
     "frame_step": 1,
@@ -23,7 +26,76 @@ DEFAULT_CONFIG = {
     "direction": 1,
     "calibration": None,
 }
-LABELS = {2: "Mobil", 3: "Motor", 5: "Bus", 7: "Truk"}
+VEHICLE_CLASSES = {
+    "car": "Mobil", "mobil": "Mobil", "motorcycle": "Motor", "motorbike": "Motor", "motor": "Motor",
+    "bus": "Bus", "truck": "Truk", "truk": "Truk",
+}
+
+
+class ModelError(ValueError):
+    """The model cannot be used; the message is shown to the operator."""
+
+
+def find_model(path):
+    """Return the model at path, or the only model inside it when path is a folder of models."""
+    path = Path(path)
+    if path.is_dir() and not path.name.endswith("_model"):
+        found = sorted(item for item in path.iterdir() if not item.name.startswith(".") and
+                       (item.suffix == ".pt" or item.is_dir() and item.name.endswith("_ncnn_model")))
+        if len(found) > 1:
+            raise ModelError(f"Folder models berisi lebih dari satu model: {', '.join(item.name for item in found)}. Sisakan satu.")
+        if found:
+            return found[0]
+    elif path.exists():
+        return path
+    raise ModelError("Model tidak ditemukan. Letakkan satu model YOLO di folder models.")
+
+
+def vehicle_labels(names):
+    """Map the model's own class ids to vehicle labels, so ids may differ between models."""
+    labels = {int(identifier): VEHICLE_CLASSES[name.strip().lower()] for identifier, name in names.items()
+              if name.strip().lower() in VEHICLE_CLASSES}
+    if not labels:
+        raise ModelError("Model tidak memiliki kelas mobil, motor, bus, atau truk.")
+    return labels
+
+
+def detection_area(roi, width, height, margin=0.05):
+    """Pixel box around the ROI; the margin keeps vehicles at its edge whole."""
+    xs, ys = zip(*roi)
+    return (max(0, int((min(xs) - margin) * width)), max(0, int((min(ys) - margin) * height)),
+            min(width, math.ceil((max(xs) + margin) * width)), min(height, math.ceil((max(ys) + margin) * height)))
+
+
+def exported_size(model_path):
+    """Return the fixed (height, width) of an exported model, or None for weights that accept any size."""
+    metadata = Path(model_path) / "metadata.yaml"
+    if not metadata.is_file():
+        return None
+    import yaml
+    size = yaml.safe_load(metadata.read_text(encoding="utf-8")).get("imgsz")
+    return [size, size] if isinstance(size, int) else size
+
+
+def flexible_size(image_size, area, width, height):
+    """Shrink image_size with the detection area so vehicles keep the scale they have in a full frame."""
+    longest = max(area[2] - area[0], area[3] - area[1])
+    return max(32, math.ceil(image_size * longest / max(width, height) / 32) * 32)
+
+
+class RateMeter:
+    """Events per second over the last few seconds."""
+
+    def __init__(self, window=3):
+        self.window = window
+        self.ticks = deque()
+
+    def tick(self, moment):
+        self.ticks.append(moment)
+        while moment - self.ticks[0] > self.window:
+            self.ticks.popleft()
+        elapsed = moment - self.ticks[0]
+        return round((len(self.ticks) - 1) / elapsed, 1) if elapsed >= 1 else None
 
 
 def in_polygon(point, polygon):
@@ -148,7 +220,7 @@ class Pipeline:
         self._stop = threading.Event()
         self._thread = None
         self._start_lock = threading.Lock()
-        self._status = {"source": "disconnected", "pipeline": "starting", "model": "loading", "calibration": "missing", "timestamp": "unavailable", "speed_available": False, "database": "ok", "frame_at": None, "session_id": None}
+        self._status = {"source": "disconnected", "pipeline": "starting", "model": "loading", "calibration": "missing", "timestamp": "unavailable", "speed_available": False, "database": "ok", "frame_at": None, "session_id": None, "analysis_fps": None, "source_fps": None, "detection_area": None, "model_input": None}
 
     def status(self):
         return dict(self._status)
@@ -185,10 +257,14 @@ class Pipeline:
             area = config["calibration"].get("area", config["calibration"]["image_points"]) if matrix is not None else None
             self._status.update(calibration=("estimated" if quality == "estimated" else "active") if matrix is not None else "missing", model="loading")
             model = YOLO(config["model"])
+            vehicles = vehicle_labels(model.names)
+            fixed_size = exported_size(config["model"])
             model_label = Path(config["model"]).name if self.source is not None else config["model"]
             self._status.update(model=model_label, pipeline="running")
-        except Exception:
-            self._status.update(pipeline="error", model="error", error="Model deteksi tidak dapat dimuat.")
+        except Exception as error:
+            LOGGER.exception("Model deteksi tidak dapat dimuat.")
+            message = str(error) if isinstance(error, ModelError) else "Model deteksi tidak dapat dimuat."
+            self._status.update(pipeline="error", model="error", error=message)
             return
         source = str(config["source"])
         remote = self.source.live if self.source is not None else source.startswith(("http://", "https://", "rtsp://"))
@@ -200,6 +276,10 @@ class Pipeline:
             reader_failed = threading.Event()
             session_stop = threading.Event()
             frames = queue.Queue(maxsize=1)
+            # Previews are drawn and encoded beside detection, so they do not hold up the next frame.
+            renderer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="preview")
+            rendering = None
+            analysis_rate = RateMeter()
             try:
                 options = {"rtsp_transport": "tcp"} if source.startswith(("rtsp://", "rtsps://")) else None
                 container = av.open(source, format=config.get("input_format"), timeout=(5, 5), options=options)
@@ -210,7 +290,8 @@ class Pipeline:
                         "demo" if self.source.demo else "live", self.source.id, self.source.name, self.config_version)
                     coverage = CoverageWindow(self.store, session)
                 self._status.update(source="disconnected", pipeline="running", timestamp="unavailable",
-                                    speed_available=False, session_id=session, frame_at=None, source_error=None)
+                                    speed_available=False, session_id=session, frame_at=None, source_error=None,
+                                    analysis_fps=None, source_fps=None)
                 self.latest_frame = None
                 self.latest_preview = None
                 # Persisted tracker state must not cross source sessions.
@@ -219,10 +300,13 @@ class Pipeline:
                     tracker.reset()
 
                 def read_frames(container=container):
+                    source_rate = RateMeter()
                     try:
                         for frame_index, frame in enumerate(container.decode(video=0)):
                             if session_stop.is_set() or self._stop.is_set():
                                 break
+                            if remote:
+                                self._status["source_fps"] = source_rate.tick(time.monotonic())
                             # shortcut: skipped frames can lose tracks; use frame_step=1 when accuracy matters.
                             if not remote and frame_index % config["frame_step"]:
                                 continue
@@ -278,14 +362,21 @@ class Pipeline:
                         delay = timestamp - playback_origin[0] - (time.monotonic() - playback_origin[1])
                         if delay > 0 and self._stop.wait(delay):
                             break
+                    h, w = frame.shape[:2]
+                    left, top, right, bottom = detection = detection_area(config["roi"], w, h)
+                    size = fixed_size or flexible_size(config["image_size"], detection, w, h)
                     try:
-                        results = model.track(frame, persist=True, tracker="bytetrack.yaml", classes=list(LABELS), conf=config["confidence"], imgsz=config["image_size"], verbose=False)
+                        results = model.track(frame[top:bottom, left:right], persist=True, tracker="bytetrack.yaml", classes=list(vehicles), conf=config["confidence"], imgsz=size, verbose=False)
                     except Exception:
+                        LOGGER.exception("Model gagal menganalisis frame.")
                         self._status.update(pipeline="error", error="Model gagal menganalisis frame.")
                         break
                     observed_at = captured_at if remote else datetime.now(timezone.utc)
                     observed_iso = observed_at.isoformat()
-                    self._status.update(source="connected", frame_at=observed_iso)
+                    self._status.update(source="connected", frame_at=observed_iso,
+                                        analysis_fps=analysis_rate.tick(time.monotonic()),
+                                        detection_area=[right - left, bottom - top],
+                                        model_input=[fixed_size[1], fixed_size[0]] if fixed_size else None)
                     if coverage is not None:
                         try:
                             coverage.observe(observed_at)
@@ -299,29 +390,23 @@ class Pipeline:
                             tracks.pop(identifier, None)
                             counted.discard(identifier)
                         next_prune = tick + 10
-                    preview_due = self.source is None or tick >= next_preview
-                    h, w = frame.shape[:2]
-                    points = lambda seq: [(int(x * w), int(y * h)) for x, y in seq]
-                    plain_frame = None
-                    if preview_due:
-                        if self.source is not None:
-                            plain_frame = encode_preview(cv2, frame, self.preview_width)
-                        draw_guides(cv2, frame, config, points, matrix is not None)
+                    preview_due = (self.source is None or tick >= next_preview) and (rendering is None or rendering.done())
+                    overlays = []
                     boxes = results[0].boxes
                     if boxes is not None and boxes.id is not None:
                         for xyxy, identifier, cls in zip(boxes.xyxy.cpu().tolist(), boxes.id.cpu().tolist(), boxes.cls.cpu().tolist()):
                             track_id, cls = int(identifier), int(cls)
-                            if cls not in LABELS:
+                            if cls not in vehicles:
                                 continue
                             last_seen[track_id] = tick
-                            x1, y1, x2, y2 = xyxy
+                            x1, y1, x2, y2 = xyxy[0] + left, xyxy[1] + top, xyxy[2] + left, xyxy[3] + top
                             point = ((x1 + x2) / (2 * w), y2 / h)
                             if not in_polygon(point, config["roi"]):
                                 tracks.pop(track_id, None)
                                 continue
                             track = tracks.setdefault(track_id, {"previous": None, "previous_time": None,
                                       "start": None, "speed": None, "finished": False, "labels": deque(maxlen=15), "speed_saved": False})
-                            track["labels"].append(LABELS[cls])
+                            track["labels"].append(vehicles[cls])
                             label = Counter(track["labels"]).most_common(1)[0][0]
                             previous, previous_time = track["previous"], track["previous_time"]
                             if previous_time is not None and timestamp_valid and timestamp - previous_time > 2:
@@ -375,24 +460,17 @@ class Pipeline:
                             track["previous"] = point
                             track["previous_time"] = timestamp if timestamp_valid else None
                             if preview_due:
-                                cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), (0, 220, 130), 2)
-                                cv2.putText(frame, f"{label} #{track_id}", (int(x1), max(18, int(y1) - 7)),
-                                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 180), 2, cv2.LINE_AA)
-                                if speed is not None:
-                                    speed_text = f"{'Est. ' if quality == 'estimated' else ''}{speed:.0f} km/jam"
-                                    cv2.putText(frame, speed_text, (int(x1), min(h - 4, int(y2) + 16)),
-                                                cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 180), 1, cv2.LINE_AA)
+                                speed_text = f"{'Est. ' if quality == 'estimated' else ''}{speed:.0f} km/jam" if speed is not None else None
+                                overlays.append((int(x1), int(y1), int(x2), int(y2), f"{label} #{track_id}", speed_text))
                     if preview_due:
-                        encoded = encode_preview(cv2, frame, self.preview_width)
-                        if encoded is not None:
-                            self.latest_frame = encoded
-                            self.latest_preview = (encoded, plain_frame)
+                        rendering = renderer.submit(self._render, cv2, frame, config, overlays, matrix is not None)
                         next_preview = tick + self.preview_period
             except Exception:
                 reader_failed.set()
                 self._status["source_error"] = "Sumber video tidak dapat dibuka."
             finally:
                 session_stop.set()
+                renderer.shutdown(wait=True)
                 if reader:
                     reader.join(timeout=6)
                 elif container is not None:
@@ -414,6 +492,7 @@ class Pipeline:
                         self._status.update(database="error", database_error="Sesi pemantauan tidak dapat ditutup.")
                 self._status.update(source="disconnected", timestamp="unavailable", speed_available=False)
                 if remote:
+                    self._status.update(analysis_fps=None, source_fps=None)
                     self.latest_frame = None
                     self.latest_preview = None
             if self._status["pipeline"] == "error":
@@ -429,6 +508,25 @@ class Pipeline:
             self._status["pipeline"] = "reconnecting"
             self._stop.wait(3)
         self._status["pipeline"] = "stopped"
+
+    def _render(self, cv2, frame, config, overlays, has_speed_calibration):
+        try:
+            h, w = frame.shape[:2]
+            plain = encode_preview(cv2, frame, self.preview_width) if self.source is not None else None
+            draw_guides(cv2, frame, config, lambda seq: [(int(x * w), int(y * h)) for x, y in seq], has_speed_calibration)
+            for x1, y1, x2, y2, title, speed_text in overlays:
+                cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 220, 130), 2)
+                cv2.putText(frame, title, (x1, max(18, y1 - 7)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 180), 2, cv2.LINE_AA)
+                if speed_text:
+                    cv2.putText(frame, speed_text, (x1, min(h - 4, y2 + 16)),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 180), 1, cv2.LINE_AA)
+            encoded = encode_preview(cv2, frame, self.preview_width)
+            if encoded is not None:
+                self.latest_frame = encoded
+                self.latest_preview = (encoded, plain)
+        except Exception:
+            LOGGER.exception("Pratinjau tidak dapat dibuat.")
 
 
 class CoverageWindow:

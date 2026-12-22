@@ -2,7 +2,7 @@
 
 ## Cara kerja
 
-1. YOLO26n mendeteksi mobil, motor, bus, dan truk; ByteTrack menghubungkan deteksi antarframe dengan ID sementara.
+1. Model YOLO di folder `models/` mendeteksi mobil, motor, bus, dan truk; ByteTrack menghubungkan deteksi antarframe dengan ID sementara.
 2. Titik tengah sisi bawah bounding box digunakan sebagai perkiraan posisi kendaraan di jalan. Kendaraan diproses untuk pendataan jika titik tersebut berada dalam ROI.
 3. Pada video contoh, garis biru **START / COUNT** memulai pengukuran dan mencatat kendaraan. Garis peach **FINISH** mengakhiri pengukuran. Kendaraan dihitung satu kali per ID per sesi.
 4. Sistem mengubah posisi START dan FINISH menjadi koordinat jalan menggunakan homografi, kemudian membagi jarak kedua titik dengan selang waktu video:
@@ -22,8 +22,8 @@ Atur area pengamatan, garis hitung, dan arah kamera aktif di halaman **Sumber**.
 - `roi`: poligon area pendataan.
 - `start_line`, `counting_line`, `finish_line`: masing-masing dua titik garis.
 - `direction`: arah lintasan yang dihitung. Untuk garis yang ditulis dari kiri ke kanan, `1` berarti titik kendaraan bergerak dari atas ke bawah; `-1` membalik arah.
-- `confidence`, `image_size`: pengaturan deteksi YOLO.
-- `frame_step`: hanya untuk video lokal. Nilai bawaan `2` memproses satu dari dua frame agar lebih ringan; `1` memproses setiap frame dan dapat memperlambat video. Timestamp asli tetap digunakan. Melewatkan frame dapat membuat track terputus.
+- `confidence`, `image_size`: pengaturan deteksi YOLO. `image_size` adalah skala untuk gambar penuh dan mengecil mengikuti area deteksi. Model ekspor selalu memakai ukuran saat diekspor.
+- `frame_step`: hanya untuk video lokal. Nilai bawaan `1` memproses setiap frame, sehingga video diputar lebih lambat jika perangkat tidak sanggup; `2` memproses satu dari dua frame agar lebih ringan. Timestamp asli tetap digunakan. Melewatkan frame dapat membuat track terputus.
 
 Semua koordinat garis dan ROI dinormalisasi: `[0, 0]` di kiri atas dan `[1, 1]` di kanan bawah. Untuk video 1280 × 720, ubah titik piksel `(x, y)` menjadi `[x / 1280, y / 720]`. Contohnya `(640, 360)` menjadi `[0.5, 0.5]`.
 

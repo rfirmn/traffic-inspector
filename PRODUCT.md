@@ -16,7 +16,7 @@ Traffic Inspector menjalankan pemantauan lalu lintas satu kamera, penghitungan k
 
 ## Positioning
 
-Pemrosesan video (PyAV, YOLO26n, ByteTrack), basis data SQLite, autentikasi sesi lokal, dan antarmuka web FastAPI berjalan seluruhnya di perangkat tepi (Raspberry Pi 5) tanpa ketergantungan cloud: memisahkan sesi operasional dari pemutaran ulang video contoh, membedakan angka nol terpantau dari interval kamera terputus (`Tidak terpantau`), dan menjaga operasi worker kamera tetap hidup meskipun layanan web dimulai ulang.
+Pemrosesan video (PyAV, YOLO, ByteTrack), basis data SQLite, autentikasi sesi lokal, dan antarmuka web FastAPI berjalan seluruhnya di perangkat tepi (Raspberry Pi 5) tanpa ketergantungan cloud: memisahkan sesi operasional dari pemutaran ulang video contoh, membedakan angka nol terpantau dari interval kamera terputus (`Tidak terpantau`), dan menjaga operasi worker kamera tetap hidup meskipun layanan web dimulai ulang.
 
 ## Operating Context
 

@@ -14,7 +14,7 @@ import time
 
 from .settings import Settings
 from .store import Store, now
-from .vision import Pipeline
+from .vision import ModelError, Pipeline, find_model
 
 LOGGER = logging.getLogger(__name__)
 FRESHNESS_SECONDS = 8
@@ -27,7 +27,8 @@ def default_status():
         "frame_at": None, "updated_at": None, "model": None,
         "calibration": "missing", "timestamp": "unavailable", "speed_available": False,
         "database": "ok", "source_error": None, "error": None, "database_error": None,
-        "worker_online": False,
+        "worker_online": False, "analysis_fps": None, "source_fps": None,
+        "detection_area": None, "model_input": None,
     }
 
 
@@ -87,10 +88,11 @@ class Runtime:
             return status
         if age(status["updated_at"]) > FRESHNESS_SECONDS:
             return {**status, "worker_online": False, "source": "disconnected",
-                    "pipeline": "offline", "timestamp": "unavailable", "speed_available": False}
+                    "pipeline": "offline", "timestamp": "unavailable", "speed_available": False,
+                    "analysis_fps": None, "source_fps": None}
         if status["source"] == "connected" and age(status["frame_at"]) > FRESHNESS_SECONDS:
             status.update(source="disconnected", pipeline="reconnecting", timestamp="unavailable",
-                          speed_available=False)
+                          speed_available=False, analysis_fps=None, source_fps=None)
         return status
 
     def frame(self, annotations=True):
@@ -221,6 +223,7 @@ class Worker:
                             source = self.settings.sources()[control["source_id"]]
                             active.update(source_id=source.id, source_name=source.name, source_type=source.kind)
                             config = self.settings.pipeline_config(source, control["geometry"] if source.live else None)
+                            config["model"] = str(find_model(config["model"]))
                             tracked_config = {key: config[key] for key in (
                                 "model", "confidence", "image_size", "roi", "counting_line", "direction",
                                 "start_line", "finish_line", "calibration")}
@@ -231,6 +234,8 @@ class Worker:
                             pipeline = Pipeline(self.store, config, source, version,
                                                 self.settings.preview_fps, self.settings.preview_width)
                             pipeline.start()
+                        except ModelError as error:
+                            active.update(pipeline="error", model="error", error=str(error))
                         except (KeyError, TypeError, ValueError, OSError):
                             active.update(pipeline="error", error="Konfigurasi sumber tidak dapat digunakan.")
                 status = {**active, **(pipeline.status() if pipeline is not None else {})}
