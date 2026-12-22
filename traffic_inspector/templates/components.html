@@ -2,8 +2,8 @@
 <svg class="icon {{ extra }}" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#{{ name }}"></use></svg>
 {%- endmacro %}
 
-{% macro brand() -%}
-<a class="brand" href="/" aria-label="Traffic Inspector, beranda">
+{% macro brand(href='/') -%}
+<a class="brand" href="{{ href }}" aria-label="Traffic Inspector, beranda">
   <img class="brand-mark" src="/static/logo.svg" width="28" height="28" alt="">
   <span>Traffic Inspector</span>
 </a>

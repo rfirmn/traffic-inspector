@@ -37,7 +37,7 @@ def settings_for(tmp_path, **overrides):
     return settings
 
 
-def login(client, *, password=TEST_PASSWORD, destination='/'):
+def login(client, *, password=TEST_PASSWORD, destination='/beranda'):
     page = client.get('/masuk', params={'next': destination})
     assert page.status_code == 200
     token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
@@ -46,7 +46,7 @@ def login(client, *, password=TEST_PASSWORD, destination='/'):
 
 
 def csrf_header(client):
-    page = client.get('/')
+    page = client.get('/beranda')
     assert page.status_code == 200
     token = re.search(r'name="csrf-token" content="([^"]+)"', page.text).group(1)
     return {'X-CSRF-Token': token}
@@ -131,7 +131,7 @@ def test_local_video_pipeline_and_api(tmp_path, monkeypatch):
 
 def test_operator_pages_and_private_sources(tmp_path):
     settings = settings_for(tmp_path, source_input='rtsp://fixture:camera-test-secret@camera.invalid/live')
-    pages = {'/': 'Beranda', '/dashboard': 'Dashboard', '/monitor': 'Monitor',
+    pages = {'/beranda': 'Beranda', '/dashboard': 'Dashboard', '/monitor': 'Monitor',
              '/riwayat': 'Riwayat', '/sumber': 'Sumber', '/akun': 'Akun'}
     with TestClient(create_app(settings, local_worker=False)) as client:
         for public_path in ('/', '/tentang'):
@@ -142,8 +142,6 @@ def test_operator_pages_and_private_sources(tmp_path):
             assert 'camera-test-secret' not in landing.text
             assert landing.headers['cache-control'] == 'no-store'
         for path in pages:
-            if path == '/':
-                continue
             redirect = client.get(path, follow_redirects=False)
             assert redirect.status_code == 303
             assert redirect.headers['location'].startswith('/masuk?next=')
@@ -162,10 +160,12 @@ def test_operator_pages_and_private_sources(tmp_path):
             assert response.status_code == 200 and page in response.text
             assert 'camera-test-secret' not in response.text
             assert response.headers['cache-control'] == 'no-store'
-        about_logged_in = client.get('/tentang')
-        assert about_logged_in.status_code == 200
-        assert 'Buka Beranda' in about_logged_in.text
-        assert 'camera-test-secret' not in about_logged_in.text
+        for public_path in ('/', '/tentang'):
+            landing = client.get(public_path, follow_redirects=False)
+            assert landing.status_code == 200
+            assert 'Hitung arus kendaraan dari satu kamera' in landing.text
+            assert 'href="/beranda"' in landing.text
+            assert 'camera-test-secret' not in landing.text
         assert client.get('/static/landing.css').status_code == 200
         assert client.get('/static/img/demo-highway-frame.webp').status_code == 200
         assert client.get('/static/style.css').status_code == 200
@@ -181,7 +181,7 @@ def test_operator_pages_and_private_sources(tmp_path):
         assert client.post('/keluar', data={'csrf_token': 'invalid'}).status_code == 403
         assert client.post('/keluar', data={'csrf_token': headers['X-CSRF-Token']}, follow_redirects=False).status_code == 303
         assert client.get('/api/dashboard').status_code == 401
-        assert login(client, destination='https://camera.invalid/').headers['location'] == '/'
+        assert login(client, destination='https://camera.invalid/').headers['location'] == '/beranda'
 
 
 def test_dashboard_coverage_history_and_filtered_csv(tmp_path):

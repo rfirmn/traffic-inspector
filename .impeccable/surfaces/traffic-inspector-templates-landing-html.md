@@ -7,9 +7,9 @@ related_targets: ["traffic_inspector/static/landing.css","traffic_inspector/web.
 
 # Landing Page Surface Brief
 
-- **Scope & Mode:** Whole public landing surface (`/` when unauthenticated, `/tentang` always) · Mode: **Persuade** (with high factual clarity for operational & pilot reviewers).
+- **Scope & Mode:** Whole public landing surface (`/` and `/tentang`, always) · Mode: **Persuade** (with high factual clarity for operational & pilot reviewers).
 - **Audience & Job:** Operators, field technicians, and pilot stakeholders opening the Raspberry Pi 5 device URL on LAN to understand how Traffic Inspector works from camera stream to SQLite/CSV before signing in or deploying.
-- **Primary Action:** Open `/masuk` ("Masuk ke Pemantauan") when logged out, or return to `/` ("Buka Beranda") when already authenticated; secondary path walks through architecture and Raspberry Pi 5 quick-start commands.
+- **Primary Action:** Open `/masuk` ("Masuk ke Pemantauan") when logged out, or return to `/beranda` ("Buka Beranda") when already authenticated; secondary path walks through architecture and Raspberry Pi 5 quick-start commands.
 - **Proof & Content:** Live-toggleable ROI & counting-line vision artboard using real frame 1245 of `data/traffic-highway.mp4` and real YOLO26n + ByteTrack detections, unified 2x2 capability drafting matrix, faithful HTML/SVG previews of Sumber/Monitor, Dashboard (with unobserved interval hatching), and Riwayat CSV, Raspberry Pi 5 dual-`systemd` architecture bento, and factual `<details>` FAQ. Zero fabricated testimonials, pricing, or unverified accuracy claims.
 - **Direction & Memorable Moment:** Nuance 2.0's drafting-table spatial rhythm (floating pill nav with live status dot, split hero + interactive corner-handled artboard, dot capability strip, stacked module showcases, bento process stepper, clean accordion FAQ) fused into Traffic Inspector's incumbent warm-stone daylight design system (`#f4f3f0`, `#ffffff`, `#1d1c1a`, `#2b59e8`, `#ffb020`, `Plus Jakarta Sans`).
 

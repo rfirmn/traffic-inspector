@@ -18,12 +18,12 @@
 </head>
 <body data-page="{{ page }}">
 <a class="skip-link" href="#main">Lewati ke konten</a>
-{% set pages = [('beranda','/','home','Beranda'), ('dashboard','/dashboard','chart','Dashboard'), ('monitor','/monitor','camera','Monitor'), ('riwayat','/riwayat','history','Riwayat'), ('sumber','/sumber','settings','Sumber')] %}
+{% set pages = [('beranda','/beranda','home','Beranda'), ('dashboard','/dashboard','chart','Dashboard'), ('monitor','/monitor','camera','Monitor'), ('riwayat','/riwayat','history','Riwayat'), ('sumber','/sumber','settings','Sumber')] %}
 {% set groups = [('Pemantauan', pages[:3]), ('Data', pages[3:4]), ('Pengaturan', pages[4:])] %}
 {% block layout %}
 <div class="shell">
   <aside class="sidebar">
-    <div class="sidebar-brand">{{ brand() }}</div>
+    <div class="sidebar-brand">{{ brand('/beranda') }}</div>
     <nav aria-label="Navigasi utama" class="sidebar-nav">
       {% for group, items in groups %}
       <div class="nav-group">
@@ -41,7 +41,7 @@
   <div class="workspace">
     <header class="topbar">
       <div class="breadcrumbs" aria-label="Lokasi halaman"><span>Traffic Inspector</span><span class="crumb-sep" aria-hidden="true">/</span><strong>{{ title }}</strong></div>
-      <div class="mobile-brand">{{ brand() }}</div>
+      <div class="mobile-brand">{{ brand('/beranda') }}</div>
       <div class="topbar-right">
         <span class="topbar-clock">{{ icon('clock') }}<span id="clock">— WIB</span></span>
         <span class="pill topbar-state" id="global-status" data-tone="neutral"><i></i><span>Memeriksa status</span></span>

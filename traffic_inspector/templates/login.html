@@ -9,7 +9,7 @@
       <h1 id="login-title">Masuk ke pemantauan</h1>
       <p>Gunakan akun operator yang disiapkan di perangkat.</p>
       <form method="post" action="/masuk">
-        <input type="hidden" name="next" value="{{ next|default('/') }}">
+        <input type="hidden" name="next" value="{{ next|default('/beranda') }}">
         {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
         <label class="filter-field" for="username"><span>Nama pengguna</span><input id="username" name="username" autocomplete="username" required></label>
         <label class="filter-field" for="password"><span>Kata sandi</span><input id="password" name="password" type="password" autocomplete="current-password" required></label>

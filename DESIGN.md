@@ -101,7 +101,7 @@ components:
 
 Traffic Inspector treats traffic vision software as an honest physical instrument rather than a dark-mode surveillance movie wall or a glossy cloud SaaS dashboard. Operators and field technicians inspect camera feeds on laptops and phones in bright offices or roadside LAN setups; the interface responds with warm stone paper grounds, high-contrast ink typography, crisp 1px architectural seams, and unmistakable semantic colors reserved strictly for data, camera status, and calibration geometry.
 
-Across both the public landing surface (`/` unauthenticated, `/tentang`) and the authenticated operator workspace (`/`, `/dashboard`, `/monitor`, `/riwayat`, `/sumber`, `/akun`), the visual language unifies two layers: calm paper panels for reading metrics and logs, and dark precision viewports for framing live 16:9 camera feeds, polygon ROIs, and counting lines.
+Across both the public landing surface (`/`, `/tentang`) and the authenticated operator workspace (`/beranda`, `/dashboard`, `/monitor`, `/riwayat`, `/sumber`, `/akun`), the visual language unifies two layers: calm paper panels for reading metrics and logs, and dark precision viewports for framing live 16:9 camera feeds, polygon ROIs, and counting lines.
 
 **Key Characteristics:**
 - Daylight-first warm stone surfaces paired with dark `#15161a` camera stages so video feeds and vector ROI lines command immediate focus.
