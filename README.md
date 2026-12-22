@@ -71,7 +71,15 @@ Jalankan dari direktori proyek pada Pi. Model bawaan di `models/` langsung dipak
 sudo ./deploy/install.sh
 ```
 
-Skrip menanyakan kamera, akses jaringan lokal, dan kata sandi akun `operator`, kemudian memasang dan menjalankan kedua layanan. YOLO yang sudah terpasang di Python sistem dipakai langsung. Jika YOLO berada di venv atau folder pengguna yang menjalankan `sudo`, dengan versi Python yang sama, paketnya disalin karena layanan tidak dapat membaca folder pengguna. YOLO hanya diunduh jika tidak ditemukan. Paket lain yang belum ada tetap memerlukan internet.
+Skrip menanyakan kamera, akses jaringan lokal, dan kata sandi akun `operator`, kemudian memasang dan menjalankan kedua layanan.
+
+YOLO (`torch`, `torchvision`, `ultralytics`) harus sudah terpasang di Pi, di Python sistem atau di venv dalam folder home pengguna yang menjalankan `sudo`, dengan versi Python yang sama dengan sistem. Skrip hanya mencarinya dan memakainya langsung di tempatnya, tanpa menyalin atau mengubah isinya. Paket aplikasi yang belum ada dipasang terpisah di `/opt/traffic-inspector/.venv` dan memerlukan internet. Jika ada beberapa venv, sebutkan yang ingin dipakai:
+
+```sh
+sudo ./deploy/install.sh ~/nama-venv
+```
+
+Jangan hapus atau pindahkan venv itu selama aplikasi dipakai. Agar layanan dapat membacanya, skrip memberi akun `traffic-inspector` izin melewati folder home, tanpa izin melihat daftar isinya.
 
 Jalankan **perintah yang sama** untuk:
 

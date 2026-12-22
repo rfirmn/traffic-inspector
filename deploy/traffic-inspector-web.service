@@ -21,7 +21,8 @@ RestartSec=3s
 PrivateTmp=yes
 NoNewPrivileges=yes
 ProtectSystem=strict
-ProtectHome=yes
+# YOLO may live in a virtual environment in a home folder.
+ProtectHome=read-only
 
 [Install]
 WantedBy=multi-user.target
