@@ -8,6 +8,7 @@
     <header class="panel-header"><div class="panel-heading-icon"><span class="tile-icon green">{{ icon('camera') }}</span><div><h2 id="monitor-name">Sumber kamera</h2><p id="monitor-source-type">Memuat konfigurasi</p></div></div><span class="pill" id="monitor-status" data-tone="neutral"><i></i><span>Memeriksa status</span></span></header>
     <div class="video-frame" id="video-frame">
       <img id="camera-image" alt="Pratinjau kamera lalu lintas" hidden>
+      <div class="fps-badge" id="fps-badge" title="Frame yang dianalisis per detik, dibandingkan dengan kamera" hidden><strong id="fps-value">—</strong><span>FPS</span><small id="fps-source"></small></div>
       <div class="video-empty" id="video-empty"><span>{{ icon('camera') }}</span><strong id="video-blank-title">Menunggu kamera</strong><p id="video-blank-description">Status sumber akan muncul di sini.</p></div>
     </div>
     <div class="video-toolbar">

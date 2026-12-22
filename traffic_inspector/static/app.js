@@ -46,7 +46,7 @@ const start = async () => {
     renderStatus(status);
   };
   refreshStatus();
-  setInterval(refreshStatus, 4000);
+  setInterval(refreshStatus, page === 'monitor' ? 1000 : 4000);
   document.addEventListener('visibilitychange', refreshStatus);
 };
 

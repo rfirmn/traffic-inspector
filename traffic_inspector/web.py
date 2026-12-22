@@ -183,6 +183,9 @@ def create_app(
         response.headers["Referrer-Policy"] = "same-origin"
         if not request.url.path.startswith("/static/"):
             response.headers["Cache-Control"] = "no-store"
+        else:
+            # Browsers check for a newer file after each update of the device.
+            response.headers["Cache-Control"] = "no-cache"
         return response
 
     @app.exception_handler(sqlite3.OperationalError)

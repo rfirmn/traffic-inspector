@@ -259,6 +259,11 @@ tbody tr:hover { background: #fbfaf8; }
 .video-frame { position: relative; display: grid; place-items: center; width: calc(100% - 24px); margin: 0 12px; aspect-ratio: 16 / 9; border-radius: 10px; background: #15161a radial-gradient(circle, #24262c 1px, transparent 1.4px) 0 0 / 16px 16px; overflow: hidden; color: #fff; }
 .video-frame:fullscreen { height: 100%; width: 100%; margin: 0; border-radius: 0; }
 .video-frame > img { position: absolute; height: 100%; width: 100%; object-fit: contain; }
+.fps-badge { position: absolute; z-index: 1; top: 10px; right: 10px; display: flex; align-items: baseline; gap: 5px; padding: 5px 10px; border-radius: 8px; background: rgb(21 22 26 / 82%); font-size: 12px; font-variant-numeric: tabular-nums; }
+.fps-badge[hidden] { display: none; }
+.fps-badge strong { font-size: 18px; line-height: 1.2; }
+.fps-badge small { color: #c3c6ce; font-size: 12px; }
+.fps-badge[data-tone='warn'] strong { color: #ffb020; }
 .video-empty { display: grid; gap: 4px; place-items: center; text-align: center; padding: 16px; }
 .video-empty > span { color: #d4d6dc; width: 46px; height: 46px; display: grid; place-items: center; margin-bottom: 8px; border: 1px solid #383b43; border-radius: 12px; background: #1d1f24; }
 .video-empty strong { font-weight: 650; }

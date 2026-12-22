@@ -11,6 +11,7 @@ let mediaKey = '';
 let retries;
 let mediaTimer;
 let eventsRequest;
+let eventsKey = '';
 
 function emptyVideo(title, detail) {
   $('video-empty').hidden = false;
@@ -64,7 +65,11 @@ function eventList(events, text) {
   list.replaceChildren(...rows);
 }
 
-async function sessionEvents(sessionId, kind) {
+async function sessionEvents(sessionId, kind, total) {
+  // Status refreshes every second; reload the list only when a vehicle has been counted.
+  const key = `${sessionId}:${total}`;
+  if (key === eventsKey) return;
+  eventsKey = key;
   eventsRequest?.abort();
   if (!sessionId) {
     eventList([], 'Menunggu sesi kamera.');
@@ -76,7 +81,9 @@ async function sessionEvents(sessionId, kind) {
     const events = await api(pathWithQuery('/api/events', { session_id: sessionId, kind, limit: 5 }), { signal: controller.signal });
     if (!controller.signal.aborted) eventList(events.items);
   } catch {
-    if (!controller.signal.aborted) eventList([], 'Aktivitas sesi belum dapat dimuat.');
+    if (controller.signal.aborted) return;
+    eventsKey = '';
+    eventList([], 'Aktivitas sesi belum dapat dimuat.');
   }
 }
 
@@ -93,6 +100,11 @@ export function renderMonitor(data) {
   setText('technical-model', { loading: 'Memuat', error: 'Gagal dimuat' }[data?.model] || data?.model || '—');
   const fps = data?.analysis_fps;
   setText('technical-fps', !Number.isFinite(fps) ? '—' : `${decimal.format(fps)} FPS${Number.isFinite(data.source_fps) ? ` dari ${decimal.format(data.source_fps)} FPS kamera` : ''}`);
+  const live = data?.pipeline === 'running' && data.source === 'connected';
+  $('fps-badge').hidden = !live;
+  $('fps-badge').dataset.tone = Number.isFinite(fps) && fps < LOW_FPS ? 'warn' : '';
+  setText('fps-value', Number.isFinite(fps) ? Math.round(fps) : '—');
+  setText('fps-source', Number.isFinite(data?.source_fps) ? `dari ${Math.round(data.source_fps)}` : '');
   setText('technical-area', !data?.detection_area ? '—' : `${data.detection_area.join(' × ')} px${data.model_input ? ` → model ${data.model_input.join(' × ')}` : ''}`);
   setText('technical-calibration', { valid: 'Terukur', active: 'Terukur', estimated: 'Asumsi', missing: 'Belum dikalibrasi' }[data?.calibration] || '—');
   setText('technical-timestamp', { valid: 'Valid', invalid: 'Tidak valid', unavailable: 'Belum tersedia' }[data?.timestamp] || '—');
@@ -113,7 +125,7 @@ export function renderMonitor(data) {
     showNotice('monitor-notice', '');
   }
   if (previousSession !== data?.session_id && data?.session_id) eventList([], 'Memuat kendaraan sesi…');
-  sessionEvents(data?.session_id, data?.session?.kind);
+  sessionEvents(data?.session_id, data?.session?.kind, data?.session?.total);
   startVideo();
 }
 
