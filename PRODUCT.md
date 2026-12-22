@@ -38,7 +38,7 @@ Pemrosesan video (PyAV, YOLO, ByteTrack), basis data SQLite, autentikasi sesi lo
 
 - Identitas produk: **Traffic Inspector**, dengan markah jalan & garis hitung kuning-oranye di atas lencana biru kobalt (`traffic_inspector/static/logo.svg`).
 - Bahasa visual aplikasi web yang sudah mapan (`traffic_inspector/static/style.css`): permukaan batu hangat terang (`#f4f3f0`, `#ffffff`, `#f9f8f6`), tinta gelap hangat (`#1d1c1a`), aksen biru kobalt (`#2b59e8`), oranye/amber penanda puncak & garis hitung (`#e8620c` / `#ffb020`), hijau status sehat (`#1d7f48`), tipografi `Plus Jakarta Sans` dengan angka tabular dan label mikro monospasi, serta ilustrasi jalan raya piksel (`traffic_inspector/static/img/scene.png`).
-- Landing page publik disajikan di `/` saat pengunjung belum masuk (dan selalu dapat dibuka di `/tentang`), menggunakan referensi tata letak terstruktur ala Nuance 2.0 yang diterjemahkan ke gaya visual aplikasi web dengan penyampaian informasi yang ringkas, jujur, dan informatif.
+- Landing page publik selalu disajikan di `/` (juga di `/tentang`), termasuk saat operator sudah masuk; Beranda operator berada di `/beranda`, menggunakan referensi tata letak terstruktur ala Nuance 2.0 yang diterjemahkan ke gaya visual aplikasi web dengan penyampaian informasi yang ringkas, jujur, dan informatif.
 
 ## Evidence on Hand
 

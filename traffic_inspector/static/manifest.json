@@ -2,7 +2,7 @@
   "name": "Traffic Inspector",
   "short_name": "Traffic",
   "description": "Pemantauan dan penghitungan kendaraan dari kamera lokal.",
-  "start_url": "/",
+  "start_url": "/beranda",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f4f3f0",

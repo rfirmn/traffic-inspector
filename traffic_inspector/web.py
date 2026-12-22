@@ -38,8 +38,9 @@ from .worker import Runtime, Worker
 PACKAGE = Path(__file__).resolve().parent
 SESSION_COOKIE = "traffic_session"
 LOGIN_COOKIE = "traffic_login"
+HOME = "/beranda"
 PAGES = {
-    "/": ("Beranda", "beranda"),
+    HOME: ("Beranda", "beranda"),
     "/dashboard": ("Dashboard", "dashboard"),
     "/monitor": ("Monitor", "monitor"),
     "/riwayat": ("Riwayat", "riwayat"),
@@ -73,13 +74,13 @@ class CameraGeometry(BaseModel):
 
 def next_page(value: str) -> str:
     if len(value) > 2048 or any(ord(character) < 32 for character in value) or value.startswith("//"):
-        return "/"
+        return HOME
     try:
         parsed = urlsplit(value)
     except ValueError:
-        return "/"
+        return HOME
     if parsed.path not in PAGES or parsed.scheme or parsed.netloc:
-        return "/"
+        return HOME
     return parsed.path + (f"?{parsed.query}" if parsed.query else "")
 
 
@@ -210,7 +211,7 @@ def create_app(
         return response
 
     @app.get("/masuk")
-    def login(request: Request, next: str = "/"):
+    def login(request: Request, next: str = HOME):
         destination = next_page(next)
         if current_session(request):
             return RedirectResponse(destination, status_code=303)
@@ -224,7 +225,7 @@ def create_app(
         username: Annotated[str, Form(max_length=150)] = "",
         password: Annotated[str, Form(max_length=MAX_PASSWORD_LENGTH)] = "",
         csrf_token: Annotated[str, Form(max_length=128)] = "",
-        next: Annotated[str, Form(max_length=2048)] = "/",
+        next: Annotated[str, Form(max_length=2048)] = HOME,
     ):
         destination = next_page(next)
         if not matching_token(request.cookies.get(LOGIN_COOKIE, ""), csrf_token):
@@ -265,6 +266,7 @@ def create_app(
             "username": session.username if session else "",
         })
 
+    @app.get("/")
     @app.get("/tentang")
     def about(request: Request):
         return render_landing(request, current_session(request))
@@ -273,8 +275,6 @@ def create_app(
         title, name = PAGES[request.url.path]
         session = current_session(request)
         if session is None:
-            if request.url.path == "/":
-                return render_landing(request, None)
             destination = request.url.path + (f"?{request.url.query}" if request.url.query else "")
             return RedirectResponse("/masuk?" + urlencode({"next": destination}), status_code=303)
         return templates.TemplateResponse(request, f"{name}.html", {

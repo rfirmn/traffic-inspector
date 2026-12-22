@@ -7,7 +7,7 @@ Traffic Inspector adalah aplikasi web untuk operator yang perlu memantau arus ke
 | Halaman | Isi dan tindakan utama |
 | --- | --- |
 | **Masuk** `/masuk` | Nama pengguna dan kata sandi. Setelah masuk, buka Beranda atau kembali ke halaman yang semula dituju. |
-| **Beranda** `/` | Nama sumber, kondisi kamera, waktu data terakhir, jumlah kendaraan hari ini, dan beberapa kendaraan terakhir. Tindakan utama **Buka monitor**. Jika sumber belum ada, tampilkan **Siapkan sumber**. |
+| **Beranda** `/beranda` | Nama sumber, kondisi kamera, waktu data terakhir, jumlah kendaraan hari ini, dan beberapa kendaraan terakhir. Tindakan utama **Buka monitor**. Jika sumber belum ada, tampilkan **Siapkan sumber**. |
 | **Dashboard** `/dashboard` | Filter Hari ini, 7 hari, dan rentang kustom. Tampilkan total kendaraan, tren volume per jam atau hari, rincian mobil/motor/bus/truk, dan cakupan pemantauan untuk periode tersebut. Pemilihan interval grafik membuka Riwayat dengan filter terkait. |
 | **Monitor** `/monitor` | Video 16:9 sebagai fokus, dengan nama sumber dan status di atasnya. Panel samping menampilkan hitungan sesi dan aktivitas terbaru. Letakkan ROI, garis hitung, dan ID kendaraan di kontrol **Anotasi**. Letakkan model dan timestamp di **Detail teknis**. Tampilkan **Putar ulang** untuk video yang selesai. |
 | **Riwayat** `/riwayat` | Tabel dengan waktu, jenis kendaraan, ID pelacakan, dan sesi. Filter tanggal, jenis kendaraan, dan sesi. Detail sesi menunjukkan sumber, periode, status akhir, dan jumlah kendaraan. Unduh CSV mengikuti filter yang sama. |
