@@ -20,7 +20,7 @@ Akun disimpan sebagai hash di `.runtime/auth.json`. Untuk mengganti kata sandi, 
 
 ## Model deteksi
 
-Letakkan **satu** model YOLO di folder `models/`, dengan nama bebas. Aplikasi memakainya tanpa perubahan kode atau `config.json`. Bobot tidak ikut di Git, jadi folder ini kosong setelah `git clone`.
+Letakkan **satu** model YOLO di folder `models/`, dengan nama bebas. Aplikasi memakainya tanpa perubahan kode atau `config.json`. Repo sudah menyertakan `yolo26n_ncnn_model` (YOLO26n, NCNN 320×320, lisensi AGPL-3.0 dari Ultralytics), jadi aplikasi bisa langsung dipasang setelah `git clone`. Model lain yang Anda letakkan di folder ini tidak ikut ke Git.
 
 | Bentuk | Contoh | Catatan |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ Video contoh 720p berasal dari [repositori rust-road-traffic](https://github.com
 
 Jalankan web dan worker sebagai dua layanan `systemd` pada Raspberry Pi OS Lite 64-bit (Bookworm atau Trixie). Worker membaca kamera, menjalankan deteksi dan pelacakan, serta menerbitkan preview. Web membaca status dan SQLite. Restart web mengakhiri sesi login saat itu, sementara pemantauan bisa terus berjalan.
 
-Letakkan satu model di `models/`, lalu jalankan dari direktori proyek pada Pi:
+Jalankan dari direktori proyek pada Pi. Model bawaan di `models/` langsung dipakai:
 
 ```sh
 sudo ./deploy/install.sh
