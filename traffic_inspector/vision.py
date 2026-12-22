@@ -12,6 +12,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 LOGGER = logging.getLogger(__name__)
+# Uncompressed 720p does not fit through USB 2 at full speed, and it is what a webcam sends unless asked for MJPEG.
+WEBCAM_MODES = (
+    {"input_format": "mjpeg", "video_size": "1280x720", "framerate": "30"},
+    {"video_size": "640x480", "framerate": "30"},
+    {},
+)
 DEFAULT_SOURCE = "data/traffic-highway.mp4"
 DEFAULT_CONFIG = {
     "source": DEFAULT_SOURCE,
@@ -81,6 +87,29 @@ def flexible_size(image_size, area, width, height):
     """Shrink image_size with the detection area so vehicles keep the scale they have in a full frame."""
     longest = max(area[2] - area[0], area[3] - area[1])
     return max(32, math.ceil(image_size * longest / max(width, height) / 32) * 32)
+
+
+def open_source(av, source, input_format=None):
+    """Open a video source, asking USB webcams for their fastest usable mode first."""
+    if input_format == "v4l2":
+        modes = WEBCAM_MODES
+    elif source.startswith(("rtsp://", "rtsps://")):
+        modes = ({"rtsp_transport": "tcp"},)
+    else:
+        modes = ({},)
+    for number, options in enumerate(modes, 1):
+        try:
+            container = av.open(source, format=input_format, timeout=(5, 5), options=options)
+        except Exception as error:
+            if number == len(modes):
+                raise
+            LOGGER.warning("Webcam menolak mode %s: %s", options, error)
+            continue
+        if input_format == "v4l2":
+            stream = container.streams.video[0]
+            LOGGER.info("Webcam: %s %sx%s, %s FPS", stream.codec_context.name, stream.codec_context.width,
+                        stream.codec_context.height, stream.average_rate)
+        return container
 
 
 class RateMeter:
@@ -281,8 +310,7 @@ class Pipeline:
             rendering = None
             analysis_rate = RateMeter()
             try:
-                options = {"rtsp_transport": "tcp"} if source.startswith(("rtsp://", "rtsps://")) else None
-                container = av.open(source, format=config.get("input_format"), timeout=(5, 5), options=options)
+                container = open_source(av, source, config.get("input_format"))
                 if self.source is None:
                     session = self.store.start_session()
                 else:
