@@ -23,6 +23,7 @@ htmlcov/
 *.pt
 models/*
 !models/.gitkeep
+!models/yolo26n_ncnn_model/
 *.log
 
 # Berkas sistem dan editor
